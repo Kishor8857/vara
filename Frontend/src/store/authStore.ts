@@ -8,7 +8,8 @@ interface AuthState {
   token: string | null;
   isLoading: boolean;
   error: string | null;
-  login: (data: LoginData) => Promise<void>;
+  redirectUrl: string | null;
+  login: (data: LoginData) => Promise<string | null>;
   register: (data: RegisterData, files: FormData) => Promise<void>;
   logout: () => void;
   clearError: () => void;
@@ -21,15 +22,18 @@ export const useAuthStore = create<AuthState>()(
       token: null,
       isLoading: false,
       error: null,
+      redirectUrl: null,
 
       login: async (data: LoginData) => {
         set({ isLoading: true, error: null });
         try {
           const response = await api.post<AuthResponse>('/auth/login', data);
           const { user, token } = response.data.data!;
+          const redirectUrl = response.data.redirectUrl || '/dashboard';
           
           localStorage.setItem('token', token);
-          set({ user, token, isLoading: false });
+          set({ user, token, isLoading: false, redirectUrl });
+          return redirectUrl;
         } catch (error: any) {
           const errorMessage = error.response?.data?.message || 'Login failed';
           set({ error: errorMessage, isLoading: false });

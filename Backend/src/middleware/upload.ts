@@ -41,6 +41,7 @@ export const upload = multer({
 });
 
 export const uploadFields = upload.fields([
+  { name: 'profilePhoto', maxCount: 1 },
   { name: 'portfolio', maxCount: 1 },
   { name: 'images', maxCount: 1 },
 ]);

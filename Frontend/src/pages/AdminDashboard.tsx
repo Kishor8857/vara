@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { authAPI, adminAPI, membersAPI, applicationsAPI, eventsAPI, jobsAPI } from '../utils/api';
+import { toast } from 'sonner';
 import {
   Mail,
   Phone,
@@ -41,6 +43,26 @@ import {
   Megaphone,
   Calendar,
   Send,
+  Briefcase,
+  Award,
+  Heart,
+  Link as LinkIcon,
+  ExternalLink,
+  ThumbsUp,
+  ThumbsDown,
+  User,
+  Lock,
+  Unlock,
+  Edit,
+  Trash2,
+  Plus,
+  Check,
+  MessageCircle,
+  FileDown,
+  Table,
+  DollarSign,
+  RefreshCw,
+  MoreVertical,
 } from 'lucide-react';
 
 // Types
@@ -56,14 +78,39 @@ interface AdminProfile {
 
 interface MemberAccount {
   id: string;
-  name: string;
+  member_id: string;
+  user_id: string;
+  full_name: string;
   email: string;
-  membershipType: string;
-  status: 'approved' | 'pending' | 'rejected';
-  dateJoined: string;
-  expiryDate: string;
-  phone: string;
-  lastActive: string;
+  // Extended registration details
+  gender: string;
+  age_category: string;
+  blood_group: string;
+  vara_whatsapp_group: boolean;
+  company_name: string;
+  job_title: string;
+  visa_status: string;
+  years_in_uae: number;
+  months_in_uae: number;
+  total_industry_experience: string;
+  primary_area_of_work: string;
+  skillsets: string[];
+  other_skill: string;
+  portfolio_link: string;
+  interested_in_volunteering: boolean;
+  volunteering_areas: string[];
+  country: string;
+  emirate: string;
+  area_name: string;
+  country_code: string;
+  contact_number: string;
+  whatsapp_country_code: string;
+  whatsapp_number: string;
+  kerala_district: string;
+  proceed_with_membership_fee: boolean;
+  message: string;
+  created_at: string;
+  updated_at: string;
 }
 
 interface MembershipProof {
@@ -74,6 +121,82 @@ interface MembershipProof {
   uploadDate: string;
   status: 'verified' | 'pending' | 'rejected';
   fileUrl: string;
+}
+
+interface PendingUser {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+  created_at: string;
+  membership_applications?: Array<{
+    id: string;
+    full_name: string;
+    gender: string;
+    age_category: string;
+    blood_group: string;
+    vara_whatsapp_group: string;
+    company_name: string;
+    job_title: string;
+    visa_status: string;
+    years_in_uae: number;
+    months_in_uae: number;
+    total_industry_experience: string;
+    primary_area_of_work: string;
+    skillsets: string[];
+    other_skill: string;
+    portfolio_link: string;
+    interested_in_volunteering: boolean;
+    volunteering_areas: string[];
+    country: string;
+    emirate: string;
+    area_name: string;
+    country_code: string;
+    contact_number: string;
+    whatsapp_country_code: string;
+    whatsapp_number: string;
+    kerala_district: string;
+    proceed_with_membership_fee: boolean;
+    message: string;
+    status: string;
+    created_at: string;
+  }>;
+}
+
+interface PendingMemberApplication {
+  id: string;
+  fullName: string;
+  email: string;
+  gender: string;
+  ageCategory: string;
+  bloodGroup: string;
+  profilePhoto: string;
+  varaWhatsappGroup: string;
+  companyName: string;
+  jobTitle: string;
+  visaStatus: string;
+  yearsInUAE: string;
+  monthsInUAE: string;
+  totalIndustryExperience: string;
+  primaryAreaOfWork: string;
+  skillsets: string[];
+  otherSkill: string;
+  portfolioLink: string;
+  interestedInVolunteering: string;
+  volunteeringAreas: string[];
+  country: string;
+  emirate: string;
+  areaName: string;
+  countryCode: string;
+  contactNumber: string;
+  whatsappCountryCode: string;
+  whatsappNumber: string;
+  keralaDistrict: string;
+  proceedWithMembershipFee: string;
+  message: string;
+  applicationDate: string;
+  status: 'pending' | 'approved' | 'rejected';
 }
 
 interface DashboardStat {
@@ -87,6 +210,7 @@ interface DashboardStat {
 interface IncomeRecord {
   id: string;
   source: string;
+  category: string;
   description: string;
   amount: number;
   date: string;
@@ -97,6 +221,7 @@ interface IncomeRecord {
 interface ExpenseRecord {
   id: string;
   category: string;
+  vendor: string;
   description: string;
   amount: number;
   date: string;
@@ -105,105 +230,109 @@ interface ExpenseRecord {
 }
 
 interface BalanceSheetItem {
+  category: string;
   label: string;
   amount: number;
   paymentMode: string;
+  type: 'income' | 'expense';
 }
 
-interface Event {
+  interface Event {
+    id: string;
+    title: string;
+    description: string;
+    date: string;
+    time: string;
+    location: string;
+    registrationLink: string;
+    status: 'draft' | 'published';
+    createdAt: string;
+    maxParticipants?: number;
+    category: string;
+    bannerImage?: string;
+  }
+
+  interface Announcement {
+    id: string;
+    title: string;
+    message: string;
+    priority: 'high' | 'medium' | 'low';
+    type: 'news' | 'alert' | 'update' | 'general';
+    status: 'draft' | 'published';
+    createdAt: string;
+    expiryDate?: string;
+  }
+
+  interface Job {
   id: string;
-  title: string;
+  jobTitle: string;
   description: string;
-  date: string;
-  time: string;
+  role: string;
+  applicationLink: string;
+  applyByDate: string;
   location: string;
-  registrationLink: string;
+  employmentType: string;
+  experienceLevel: string;
+  salary?: string;
   status: 'draft' | 'published';
   createdAt: string;
-  maxParticipants?: number;
-  category: string;
+  applicants: JobApplicant[];
 }
 
-interface Announcement {
+interface JobApplicant {
   id: string;
-  title: string;
-  message: string;
-  priority: 'high' | 'medium' | 'low';
-  type: 'news' | 'alert' | 'update' | 'general';
-  status: 'draft' | 'published';
-  createdAt: string;
-  expiryDate?: string;
+  jobId: string;
+  memberId: string;
+  memberName: string;
+  memberEmail: string;
+  appliedDate: string;
+  status: 'applied' | 'shortlisted' | 'rejected' | 'hired';
+  resumeLink?: string;
+  coverLetter?: string;
 }
 
-// Mock Data
+interface Permission {
+  id: string;
+  module: string;
+  label: string;
+  description: string;
+  icon: any;
+}
+
+interface Role {
+  id: string;
+  name: string;
+  description: string;
+  permissions: string[]; // Array of permission IDs
+  createdAt: string;
+  color: string;
+}
+
+interface BoardMember {
+  id: string;
+  name: string;
+  email: string;
+  role: 'superadmin' | 'admin';
+  assignedDate: string;
+  status: 'active' | 'inactive';
+  lastLogin?: string;
+}
+
+// Admin Profile - fetched from database
 const mockAdminProfile: AdminProfile = {
-  name: 'Sarah Johnson',
-  email: 'admin@vara.org',
-  phone: '+1 (555) 987-6543',
-  role: 'Administrator',
-  department: 'Membership Management',
-  adminSince: 'March 2022',
+  name: '',
+  email: '',
+  phone: '',
+  role: '',
+  department: '',
+  adminSince: '',
 };
 
-const mockAccounts: MemberAccount[] = [
-  {
-    id: 'VARA-2024-001',
-    name: 'John Anderson',
-    email: 'john.anderson@email.com',
-    membershipType: 'Premium',
-    status: 'approved',
-    dateJoined: '2024-01-15',
-    expiryDate: '2025-01-15',
-    phone: '+1 (555) 111-2222',
-    lastActive: '2025-01-28',
-  },
-  {
-    id: 'VARA-2024-002',
-    name: 'Emma Rodriguez',
-    email: 'emma.r@email.com',
-    membershipType: 'Standard',
-    status: 'pending',
-    dateJoined: '2024-01-20',
-    expiryDate: '2025-01-20',
-    phone: '+1 (555) 333-4444',
-    lastActive: '2025-01-29',
-  },
-  {
-    id: 'VARA-2024-003',
-    name: 'Michael Chen',
-    email: 'mchen@email.com',
-    membershipType: 'Premium',
-    status: 'approved',
-    dateJoined: '2023-12-10',
-    expiryDate: '2024-12-10',
-    phone: '+1 (555) 555-6666',
-    lastActive: '2025-01-30',
-  },
-  {
-    id: 'VARA-2024-004',
-    name: 'Lisa Thompson',
-    email: 'lisa.t@email.com',
-    membershipType: 'Standard',
-    status: 'rejected',
-    dateJoined: '2024-01-25',
-    expiryDate: '2025-01-25',
-    phone: '+1 (555) 777-8888',
-    lastActive: '2025-01-27',
-  },
-  {
-    id: 'VARA-2024-005',
-    name: 'David Park',
-    email: 'dpark@email.com',
-    membershipType: 'Premium',
-    status: 'approved',
-    dateJoined: '2024-01-05',
-    expiryDate: '2025-01-05',
-    phone: '+1 (555) 999-0000',
-    lastActive: '2025-01-30',
-  },
-];
+// Member accounts - fetched from database
+const mockAccounts: MemberAccount[] = [];
 
-const mockProofs: MembershipProof[] = [
+// Commented out since replaced with pending applications
+/* const mockProofs: MembershipProof[] = [
   {
     id: 'PROOF-001',
     memberId: 'VARA-2024-001',
@@ -240,101 +369,117 @@ const mockProofs: MembershipProof[] = [
     status: 'verified',
     fileUrl: '/uploads/proof4.jpg',
   },
-];
+]; */
+
+// Pending applications - fetched from database
+const mockPendingApplications: PendingMemberApplication[] = [];
 
 const dashboardStats: DashboardStat[] = [
-  { label: 'Total Members', value: 1247, change: '+12%', trend: 'up', icon: Users },
-  { label: 'Active Memberships', value: 1089, change: '+8%', trend: 'up', icon: Activity },
-  { label: 'Pending Approvals', value: 23, change: '-15%', trend: 'down', icon: Clock },
-  { label: 'Revenue This Month', value: '$45,230', change: '+23%', trend: 'up', icon: TrendingUp },
+  { label: 'Total Members', value: 0, change: '0%', trend: 'up', icon: Users },
+  { label: 'Active Memberships', value: 0, change: '0%', trend: 'up', icon: Activity },
+  { label: 'Pending Approvals', value: 0, change: '0%', trend: 'down', icon: Clock },
+  { label: 'Revenue This Month', value: 'AED 0', change: '0%', trend: 'up', icon: TrendingUp },
 ];
 
-// Income mock data
-const mockIncomeRecords: IncomeRecord[] = [
-  { id: 'INC-001', source: 'Membership Fees', description: 'Premium membership renewals', amount: 25430, date: '2025-01-28', status: 'received', paymentMode: 'Bank Transfer' },
-  { id: 'INC-002', source: 'Event Revenue', description: 'Annual Gala 2025 ticket sales', amount: 12800, date: '2025-01-25', status: 'received', paymentMode: 'UPI' },
-  { id: 'INC-003', source: 'Membership Fees', description: 'Standard membership new signups', amount: 5600, date: '2025-01-22', status: 'received', paymentMode: 'Cash' },
-  { id: 'INC-004', source: 'Donations', description: 'Corporate sponsorship - TechCorp', amount: 10000, date: '2025-01-20', status: 'pending', paymentMode: 'NEFT' },
-  { id: 'INC-005', source: 'Event Revenue', description: 'Workshop registration fees', amount: 3400, date: '2025-01-18', status: 'received', paymentMode: 'UPI' },
+// Income records - fetched from database
+const mockIncomeRecords: IncomeRecord[] = [];
+
+// Expense records - fetched from database
+const mockExpenseRecords: ExpenseRecord[] = [];
+
+// Balance Sheet data - fetched from database
+const mockAssets: BalanceSheetItem[] = [];
+
+const mockLiabilities: BalanceSheetItem[] = [];
+
+// Vendor suggestions for expense form
+const vendorSuggestions = [
+  'Landlord Properties LLC',
+  'DEWA',
+  'ADDC',
+  'Etisalat',
+  'Du Telecom',
+  'Grand Catering Services',
+  'Print Pro UAE',
+  'Social Media Solutions',
+  'HostGator',
+  'GoDaddy',
+  'Amazon Web Services',
+  'Microsoft Azure',
+  'Google Workspace',
+  'Zoom Communications',
+  'Office Supplies Co.',
+  'Transportation Services LLC',
+  'Security Services UAE',
 ];
 
-// Expenses mock data
-const mockExpenseRecords: ExpenseRecord[] = [
-  { id: 'EXP-001', category: 'Operations', description: 'Office rent - January 2025', amount: 4500, date: '2025-01-01', status: 'paid', paymentMode: 'Bank Transfer' },
-  { id: 'EXP-002', category: 'Marketing', description: 'Social media advertising campaign', amount: 2800, date: '2025-01-15', status: 'paid', paymentMode: 'UPI' },
-  { id: 'EXP-003', category: 'Operations', description: 'Utilities and maintenance', amount: 1200, date: '2025-01-10', status: 'paid', paymentMode: 'Cash' },
-  { id: 'EXP-004', category: 'Events', description: 'Annual Gala venue and catering', amount: 8500, date: '2025-01-24', status: 'paid', paymentMode: 'NEFT' },
-  { id: 'EXP-005', category: 'Marketing', description: 'Print materials and flyers', amount: 950, date: '2025-01-20', status: 'pending', paymentMode: 'Cash' },
-  { id: 'EXP-006', category: 'Technology', description: 'Website hosting and maintenance', amount: 450, date: '2025-01-05', status: 'paid', paymentMode: 'UPI' },
-];
+// Events - fetched from database
+const mockEvents: Event[] = [];
 
-// Balance Sheet mock data
-const mockAssets: BalanceSheetItem[] = [
-  { label: 'Cash Balance', amount: 87650, paymentMode: 'Cash' },
-  { label: 'Membership Receivables', amount: 15400, paymentMode: 'Bank Transfer' },
-  { label: 'Event Earnings', amount: 16200, paymentMode: 'UPI' },
-  { label: 'Investment Portfolio', amount: 42000, paymentMode: 'Bank Transfer' },
-];
+// Announcements - fetched from database
+const mockAnnouncements: Announcement[] = [];
 
-const mockLiabilities: BalanceSheetItem[] = [
-  { label: 'Pending Payments', amount: 12950, paymentMode: 'NEFT' },
-  { label: 'Operational Costs', amount: 8700, paymentMode: 'Cash' },
-  { label: 'Event Deposits', amount: 5200, paymentMode: 'Bank Transfer' },
-];
+// Jobs - fetched from database
+const mockJobs: Job[] = [];
 
-// Events mock data
-const mockEvents: Event[] = [
-  { 
-    id: 'EVT-001', 
-    title: 'Annual Tech Conference 2026', 
-    description: 'Join us for our annual technology conference featuring industry leaders and networking opportunities.', 
-    date: '2026-03-15', 
-    time: '09:00 AM', 
-    location: 'Grand Convention Center, Hall A', 
-    registrationLink: 'https://vara.events/tech-conference-2026', 
-    status: 'published', 
-    createdAt: '2026-01-20',
-    maxParticipants: 500,
-    category: 'Conference'
-  },
-  { 
-    id: 'EVT-002', 
-    title: 'Leadership Workshop', 
-    description: 'Interactive workshop on developing leadership skills for aspiring managers.', 
-    date: '2026-02-20', 
-    time: '02:00 PM', 
-    location: 'Training Room B, VARA HQ', 
-    registrationLink: 'https://vara.events/leadership-workshop', 
-    status: 'published', 
-    createdAt: '2026-01-18',
-    maxParticipants: 50,
-    category: 'Workshop'
-  },
-];
-
-// Announcements mock data
-const mockAnnouncements: Announcement[] = [
+// RBAC Mock Data
+const availablePermissions: Permission[] = [
   {
-    id: 'ANN-001',
-    title: 'New Membership Benefits',
-    message: 'We are excited to announce new benefits for premium members including exclusive access to workshops and networking events.',
-    priority: 'high',
-    type: 'news',
-    status: 'published',
-    createdAt: '2026-01-28',
-    expiryDate: '2026-02-28'
+    id: 'accounts-income',
+    module: 'accounts',
+    label: 'Accounts - Income',
+    description: 'View and manage income records',
+    icon: ArrowUpCircle,
   },
   {
-    id: 'ANN-002',
-    title: 'System Maintenance Notice',
-    message: 'Our portal will undergo scheduled maintenance on February 5th from 2 AM to 4 AM. Services may be temporarily unavailable.',
-    priority: 'medium',
-    type: 'alert',
-    status: 'published',
-    createdAt: '2026-01-25',
-    expiryDate: '2026-02-05'
+    id: 'accounts-expenses',
+    module: 'accounts',
+    label: 'Accounts - Expenses',
+    description: 'View and manage expense records',
+    icon: ArrowDownCircle,
+  },
+  {
+    id: 'accounts-balance',
+    module: 'accounts',
+    label: 'Accounts - Balance Sheet',
+    description: 'View balance sheet and financial reports',
+    icon: BarChart3,
+  },
+  {
+    id: 'membership-details',
+    module: 'membership',
+    label: 'Membership Details',
+    description: 'View and manage member accounts',
+    icon: CreditCard,
+  },
+  {
+    id: 'membership-approvals',
+    module: 'proofs',
+    label: 'Membership Approvals',
+    description: 'Approve or reject membership applications',
+    icon: FileText,
+  },
+  {
+    id: 'events-management',
+    module: 'events',
+    label: 'Events Management',
+    description: 'Create and manage events',
+    icon: Calendar,
+  },
+  {
+    id: 'announcements-management',
+    module: 'events',
+    label: 'Announcements Management',
+    description: 'Create and publish announcements',
+    icon: Megaphone,
   },
 ];
+
+// Roles - fetched from database
+const mockRoles: Role[] = [];
+
+// Board members - fetched from database
+const mockBoardMembers: BoardMember[] = [];
 
 // Navigation items
 const adminNavItems = [
@@ -343,6 +488,8 @@ const adminNavItems = [
   { id: 'membership', label: 'Membership Details', icon: CreditCard },
   { id: 'proofs', label: 'Membership Approvals', icon: FileText },
   { id: 'events', label: 'Events Announcements', icon: Megaphone, hasDropdown: true },
+  { id: 'jobs', label: 'Job Creation', icon: Briefcase },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 const accountsDropdownItems = [
@@ -366,11 +513,16 @@ export default function AdminDashboard() {
   const [accountsDropdownOpen, setAccountsDropdownOpen] = useState(false);
   const [eventsDropdownOpen, setEventsDropdownOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
   const [selectedProof, setSelectedProof] = useState<MembershipProof | null>(null);
   const [selectedMember, setSelectedMember] = useState<MemberAccount | null>(null);
+  const [selectedApplication, setSelectedApplication] = useState<PendingMemberApplication | null>(null);
+  const [selectedPendingUser, setSelectedPendingUser] = useState<PendingUser | null>(null);
+  const [pendingApplications, setPendingApplications] = useState<PendingMemberApplication[]>(mockPendingApplications);
+  const [pendingUsers, setPendingUsers] = useState<PendingUser[]>([]);
+  const [memberAccounts, setMemberAccounts] = useState<MemberAccount[]>(mockAccounts);
   
   // Modal states
   const [showAddIncomeModal, setShowAddIncomeModal] = useState(false);
@@ -386,11 +538,41 @@ export default function AdminDashboard() {
   const [announcementsSearchTerm, setAnnouncementsSearchTerm] = useState('');
   const [incomeSearchTerm, setIncomeSearchTerm] = useState('');
   const [expensesSearchTerm, setExpensesSearchTerm] = useState('');
+  const [jobsSearchTerm, setJobsSearchTerm] = useState('');
   
   // Payment mode states
   const [incomePaymentMode, setIncomePaymentMode] = useState('Cash');
   const [expensePaymentMode, setExpensePaymentMode] = useState('Cash');
   const [balancePaymentMode, setBalancePaymentMode] = useState('Cash');
+  
+  // Category and vendor states
+  const [incomeCategory, setIncomeCategory] = useState('Membership Fees');
+  const [expenseCategory, setExpenseCategory] = useState('Operations');
+  const [vendorInput, setVendorInput] = useState('');
+  
+  // RBAC states
+  const [roles, setRoles] = useState<Role[]>(mockRoles);
+  const [boardMembers, setBoardMembers] = useState<BoardMember[]>(mockBoardMembers);
+  const [showAddRoleModal, setShowAddRoleModal] = useState(false);
+  const [showAddBoardMemberModal, setShowAddBoardMemberModal] = useState(false);
+  const [showEditRoleModal, setShowEditRoleModal] = useState(false);
+  const [showEditBoardMemberModal, setShowEditBoardMemberModal] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [selectedBoardMember, setSelectedBoardMember] = useState<BoardMember | null>(null);
+  const [rbacSearchTerm, setRbacSearchTerm] = useState('');
+  const [activeRbacTab, setActiveRbacTab] = useState<'roles' | 'members'>('members');
+  
+  // Report states
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportType, setReportType] = useState<'income' | 'expense' | 'balance' | 'membership' | 'approvals' | 'events' | 'announcements'>('income');
+  const [reportPeriod, setReportPeriod] = useState<'today' | 'weekly' | 'monthly' | 'yearly' | 'custom'>('today');
+  const [reportDropdownOpen, setReportDropdownOpen] = useState<string | null>(null);
+  const [customDateRange, setCustomDateRange] = useState({ start: '', end: '' });
+  
+  // Status update states
+  const [incomeStatusMenuOpen, setIncomeStatusMenuOpen] = useState<string | null>(null);
+  const [expenseStatusMenuOpen, setExpenseStatusMenuOpen] = useState<string | null>(null);
+  const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
   
   // Form states
   const [incomeRecords, setIncomeRecords] = useState<IncomeRecord[]>(mockIncomeRecords);
@@ -399,12 +581,281 @@ export default function AdminDashboard() {
   const [liabilities, setLiabilities] = useState<BalanceSheetItem[]>(mockLiabilities);
   const [events, setEvents] = useState<Event[]>(mockEvents);
   const [announcements, setAnnouncements] = useState<Announcement[]>(mockAnnouncements);
+  const [jobs, setJobs] = useState<Job[]>(mockJobs);
+  
+  // Job states
+  const [showAddJobModal, setShowAddJobModal] = useState(false);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
-  // Simulate loading
+  // Event banner preview state
+  const [eventBannerPreview, setEventBannerPreview] = useState<string | null>(null);
+
+  // Log selected member data for debugging
   useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 800);
-    return () => clearTimeout(timer);
+    if (selectedMember) {
+      console.log('🎯 Selected Member Data:', selectedMember);
+      console.log('Full Name:', selectedMember.full_name);
+      console.log('Email:', selectedMember.email);
+      console.log('Company:', selectedMember.company_name);
+      console.log('Job Title:', selectedMember.job_title);
+    }
+  }, [selectedMember]);
+
+  // Handle status update for income/expense records
+  const handleStatusUpdate = async (recordId: string, currentType: 'income' | 'expense', newStatus: string) => {
+    try {
+      setStatusUpdating(recordId);
+      const updateFunction = currentType === 'income' 
+        ? adminAPI.updateIncomeRecord 
+        : adminAPI.updateExpenseRecord;
+      
+      await updateFunction(recordId, { status: newStatus });
+      
+      // Update local state
+      if (currentType === 'income') {
+        setIncomeRecords(incomeRecords.map(record => 
+          record.id === recordId ? { ...record, status: newStatus as any } : record
+        ));
+        setIncomeStatusMenuOpen(null);
+      } else {
+        setExpenseRecords(expenseRecords.map(record => 
+          record.id === recordId ? { ...record, status: newStatus as any } : record
+        ));
+        setExpenseStatusMenuOpen(null);
+      }
+      
+      const statusText = currentType === 'income' 
+        ? (newStatus === 'received' ? 'marked as received' : 'marked as pending')
+        : (newStatus === 'paid' ? 'marked as paid' : 'marked as pending');
+      
+      toast.success(`Record ${statusText} successfully`);
+      console.log(`✅ Updated ${recordId} status to ${newStatus}`);
+    } catch (error: any) {
+      console.error(`❌ Failed to update status:`, error);
+      toast.error('Failed to update record status');
+    } finally {
+      setStatusUpdating(null);
+    }
+  };
+
+  // Calculate totals from records
+  const calculateTotalIncome = () => {
+    return incomeRecords.reduce((sum, record) => sum + (record.amount || 0), 0);
+  };
+
+  const calculateTotalExpense = () => {
+    return expenseRecords.reduce((sum, record) => sum + (record.amount || 0), 0);
+  };
+
+  const calculateCategoryBreakdown = (records: any[], type: 'income' | 'expense') => {
+    const breakdown: { [key: string]: number } = {};
+    records.forEach(record => {
+      const category = type === 'income' ? record.source : record.category;
+      breakdown[category] = (breakdown[category] || 0) + (record.amount || 0);
+    });
+    return Object.entries(breakdown).map(([label, value]) => ({ label, value }));
+  };
+
+  // Calculate member statistics
+  const calculateMemberStats = () => {
+    const totalMembers = memberAccounts.length;
+    const activeMembers = memberAccounts.length; // All in memberAccounts are active/approved
+    const pendingMembers = pendingApplications.length + pendingUsers.length; // Awaiting approval
+    
+    return { totalMembers, activeMembers, pendingMembers };
+  };
+
+  // Log selected pending user data for debugging
+  useEffect(() => {
+    if (selectedPendingUser) {
+      console.log('🔍 Selected Pending User:', selectedPendingUser);
+      const app = selectedPendingUser.membership_applications?.[0];
+      if (app) {
+        console.log('  📋 Membership Application Details:');
+        console.log('    Full Name:', app.full_name);
+        console.log('    Gender:', app.gender);
+        console.log('    Age Category:', app.age_category);
+        console.log('    Blood Group:', app.blood_group);
+        console.log('    Company:', app.company_name);
+        console.log('    Job Title:', app.job_title);
+        console.log('    Visa Status:', app.visa_status);
+        console.log('    Years in UAE:', app.years_in_uae);
+        console.log('    Months in UAE:', app.months_in_uae);
+        console.log('    Primary Area:', app.primary_area_of_work);
+        console.log('    Emirate:', app.emirate);
+        console.log('    Contact Number:', app.contact_number);
+        console.log('    WhatsApp Number:', app.whatsapp_number);
+        console.log('    Skillsets:', app.skillsets);
+        console.log('    Message:', app.message);
+      } else {
+        console.log('  ❌ No membership applications found!');
+      }
+    }
+  }, [selectedPendingUser]);
+
+  // Dashboard stats state
+  const [stats, setStats] = useState<DashboardStat[]>(dashboardStats);
+
+  // Fetch data from API
+  const fetchDashboardData = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      
+      // Fetch all data in parallel
+      const [
+        membersRes,
+        applicationsRes,
+        incomeRes,
+        expensesRes,
+        eventsRes,
+        announcementsRes,
+        jobsRes,
+        boardMembersRes,
+        summaryRes,
+        pendingUsersRes,
+      ] = await Promise.allSettled([
+        membersAPI.getAll(),
+        applicationsAPI.getAll({ status: 'pending' }),
+        adminAPI.getIncomeRecords(),
+        adminAPI.getExpenseRecords(),
+        eventsAPI.getAll(),
+        eventsAPI.getAnnouncements(),
+        jobsAPI.getAll(),
+        adminAPI.getBoardMembers(),
+        adminAPI.getExpenseSummary(),
+        authAPI.getPendingUsers(),
+      ]);
+
+      // Update members
+      if (membersRes.status === 'fulfilled' && membersRes.value.data?.data) {
+        setMemberAccounts(membersRes.value.data.data);
+      }
+
+      // Update pending applications
+      if (applicationsRes.status === 'fulfilled' && applicationsRes.value.data?.data) {
+        setPendingApplications(applicationsRes.value.data.data);
+      }
+
+      // Update income records - now using adminAPI
+      if (incomeRes.status === 'fulfilled' && incomeRes.value.data?.data) {
+        const formattedIncomeRecords = incomeRes.value.data.data.map((record: any) => ({
+          id: record.id,
+          source: record.source,
+          category: record.source, // Using source as category since it's in the table
+          description: record.description || '',
+          amount: record.amount_aed,
+          date: record.date,
+          status: record.status,
+          paymentMode: record.payment_mode,
+        }));
+        setIncomeRecords(formattedIncomeRecords);
+      }
+
+      // Update expense records
+      if (expensesRes.status === 'fulfilled' && expensesRes.value.data?.data) {
+        const formattedExpenseRecords = expensesRes.value.data.data.map((record: any) => ({
+          id: record.id,
+          category: record.category_id ? `Category-${record.category_id}` : 'Uncategorized',
+          vendor: record.vendor_id ? `Vendor-${record.vendor_id}` : 'Unknown',
+          description: record.description || '',
+          amount: record.amount_aed,
+          date: record.date,
+          status: record.status,
+          paymentMode: record.payment_mode,
+        }));
+        setExpenseRecords(formattedExpenseRecords);
+      }
+
+      // Update applications
+      if (applicationsRes.status === 'fulfilled' && applicationsRes.value.data?.data) {
+        setPendingApplications(applicationsRes.value.data.data);
+      }
+
+      // Update pending users (account approvals)
+      if (pendingUsersRes.status === 'fulfilled' && pendingUsersRes.value.data?.data) {
+        console.log('📥 Pending users received:', pendingUsersRes.value.data.data);
+        if (pendingUsersRes.value.data.data.length > 0) {
+          const firstUser = pendingUsersRes.value.data.data[0];
+          console.log('👤 First pending user:');
+          console.log('  ID:', firstUser.id);
+          console.log('  Name:', firstUser.name);
+          console.log('  Email:', firstUser.email);
+          console.log('  Applications:', firstUser.membership_applications?.length || 0);
+          if (firstUser.membership_applications && firstUser.membership_applications.length > 0) {
+            const app = firstUser.membership_applications[0];
+            console.log('  📋 First application:');
+            console.log('    Full Name:', app.full_name);
+            console.log('    Gender:', app.gender);
+            console.log('    Company:', app.company_name);
+            console.log('    Job Title:', app.job_title);
+            console.log('    Contact:', app.contact_number);
+            console.log('    WhatsApp:', app.whatsapp_number);
+          }
+        }
+        setPendingUsers(pendingUsersRes.value.data.data);
+      }
+
+      // Update events
+      if (eventsRes.status === 'fulfilled' && eventsRes.value.data?.data) {
+        setEvents(eventsRes.value.data.data);
+      }
+
+      // Update announcements
+      if (announcementsRes.status === 'fulfilled' && announcementsRes.value.data?.data) {
+        setAnnouncements(announcementsRes.value.data.data);
+      }
+
+      // Update jobs
+      if (jobsRes.status === 'fulfilled' && jobsRes.value.data?.data) {
+        setJobs(jobsRes.value.data.data);
+      }
+
+      // Update board members
+      if (boardMembersRes.status === 'fulfilled' && boardMembersRes.value.data?.data) {
+        setBoardMembers(boardMembersRes.value.data.data);
+      }
+
+      // Update dashboard stats from summary
+      if (summaryRes.status === 'fulfilled' && summaryRes.value.data?.data) {
+        const summary = summaryRes.value.data.data;
+        const membersCount = membersRes.status === 'fulfilled' ? (membersRes.value.data?.data?.length || 0) : 0;
+        const pendingAppCount = applicationsRes.status === 'fulfilled' ? (applicationsRes.value.data?.data?.length || 0) : 0;
+        const pendingUserCount = pendingUsersRes.status === 'fulfilled' ? (pendingUsersRes.value.data?.data?.length || 0) : 0;
+        const totalPending = pendingAppCount + pendingUserCount;
+        
+        setStats([
+          { label: 'Total Members', value: membersCount, change: '+0%', trend: 'up', icon: Users },
+          { label: 'Active Memberships', value: membersCount, change: '+0%', trend: 'up', icon: Activity },
+          { label: 'Pending Members', value: totalPending, change: '0%', trend: 'down', icon: Clock },
+          { label: 'Revenue This Month', value: `AED ${(summary.totalIncome || 0).toLocaleString()}`, change: '+0%', trend: 'up', icon: TrendingUp },
+        ]);
+        console.log('📊 Dashboard Stats Updated:', { totalMembers: membersCount, activeMembers: membersCount, pendingMembers: totalPending });
+      }
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
+
+  // Update stats whenever member data changes
+  useEffect(() => {
+    const { totalMembers, activeMembers, pendingMembers } = calculateMemberStats();
+    const currentStats = dashboardStats;
+    if (currentStats.length > 0) {
+      const updatedStats = [
+        { ...currentStats[0], value: totalMembers },
+        { ...currentStats[1], value: activeMembers },
+        { ...currentStats[2], value: pendingMembers },
+        currentStats[3],
+      ];
+      setStats(updatedStats);
+    }
+  }, [memberAccounts, pendingApplications, pendingUsers, dashboardStats]);
 
   const handleLogout = () => {
     logout();
@@ -439,61 +890,181 @@ export default function AdminDashboard() {
   };
 
   // Handler functions for adding records
-  const handleAddIncome = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddIncome = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const paymentModeValue = formData.get('paymentMode') as string;
-    const customPaymentMode = formData.get('customPaymentMode') as string;
-    const finalPaymentMode = paymentModeValue === 'Others' ? customPaymentMode : paymentModeValue;
+    const paymentMode = formData.get('paymentMode') as string;
     
-    const newIncome: IncomeRecord = {
-      id: `INC-${String(incomeRecords.length + 1).padStart(3, '0')}`,
-      source: formData.get('source') as string,
-      description: formData.get('description') as string,
-      amount: Number(formData.get('amount')),
-      date: formData.get('date') as string,
-      status: formData.get('status') as 'received' | 'pending',
-      paymentMode: finalPaymentMode,
-    };
-    setIncomeRecords([newIncome, ...incomeRecords]);
-    setShowAddIncomeModal(false);
-    setIncomePaymentMode('Cash');
+    const categoryValue = formData.get('category') as string;
+    const customCategory = formData.get('customCategory') as string;
+    const finalCategory = categoryValue === 'Custom' ? customCategory : categoryValue;
+    
+    try {
+      const incomeData = {
+        source: formData.get('source') as string,
+        description: formData.get('description') as string,
+        amount_aed: Number(formData.get('amount')),
+        date: formData.get('date') as string,
+        status: formData.get('status') as 'received' | 'pending',
+        payment_mode: paymentMode,
+      };
+
+      console.log('📋 Form Data Collected:', incomeData);
+
+      // Validate required fields
+      if (!incomeData.source || !incomeData.description || !incomeData.amount_aed || !incomeData.date || !incomeData.status || !incomeData.payment_mode) {
+        console.error('❌ Validation Failed - Missing fields:', {
+          source: incomeData.source,
+          description: incomeData.description,
+          amount_aed: incomeData.amount_aed,
+          date: incomeData.date,
+          status: incomeData.status,
+          payment_mode: incomeData.payment_mode,
+        });
+        toast.error('Please fill in all required fields');
+        return;
+      }
+
+      console.log('✅ Validation Passed - Sending to API...');
+      console.log('📤 API Request Payload:', JSON.stringify(incomeData, null, 2));
+
+      const response = await adminAPI.createIncomeRecord(incomeData);
+      
+      console.log('📥 API Response:', response);
+      console.log('Response Status:', response.status);
+      console.log('Response Data:', response.data);
+      
+      if (response.data.success) {
+        console.log('✅ Income Record Created Successfully');
+        const newIncome: IncomeRecord = {
+          id: response.data.data.id || `INC-${String(incomeRecords.length + 1).padStart(3, '0')}`,
+          source: incomeData.source,
+          category: finalCategory,
+          description: incomeData.description,
+          amount: incomeData.amount_aed,
+          date: incomeData.date,
+          status: incomeData.status,
+          paymentMode: paymentMode,
+        };
+        setIncomeRecords([newIncome, ...incomeRecords]);
+        setShowAddIncomeModal(false);
+        setIncomePaymentMode('Cash');
+        setIncomeCategory('Membership Fees');
+        toast.success('Income record added successfully!');
+      } else {
+        console.error('❌ API returned success:false', response.data);
+        toast.error(response.data.message || 'Failed to add income record');
+      }
+    } catch (error: any) {
+      console.error('❌ Error adding income:', error);
+      console.error('Error Message:', error.message);
+      console.error('Error Response:', error.response);
+      console.error('Error Response Data:', error.response?.data);
+      console.error('Error Response Status:', error.response?.status);
+      console.error('Error Response Headers:', error.response?.headers);
+      
+      const errorMessage = error.response?.data?.message || error.response?.data?.details || error.message || 'Failed to add income record';
+      toast.error(errorMessage);
+    }
   };
 
-  const handleAddExpense = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddExpense = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const paymentModeValue = formData.get('paymentMode') as string;
-    const customPaymentMode = formData.get('customPaymentMode') as string;
-    const finalPaymentMode = paymentModeValue === 'Others' ? customPaymentMode : paymentModeValue;
+    const paymentMode = formData.get('paymentMode') as string;
     
-    const newExpense: ExpenseRecord = {
-      id: `EXP-${String(expenseRecords.length + 1).padStart(3, '0')}`,
-      category: formData.get('category') as string,
-      description: formData.get('description') as string,
-      amount: Number(formData.get('amount')),
-      date: formData.get('date') as string,
-      status: formData.get('status') as 'paid' | 'pending',
-      paymentMode: finalPaymentMode,
-    };
-    setExpenseRecords([newExpense, ...expenseRecords]);
-    setShowAddExpenseModal(false);
-    setExpensePaymentMode('Cash');
+    const categoryValue = formData.get('category') as string;
+    const customCategory = formData.get('customCategory') as string;
+    const finalCategory = categoryValue === 'Custom' ? customCategory : categoryValue;
+    
+    try {
+      const expenseData = {
+        description: formData.get('description') as string,
+        amount_aed: Number(formData.get('amount')),
+        date: formData.get('date') as string,
+        status: formData.get('status') as 'paid' | 'pending',
+        payment_mode: paymentMode,
+      };
+
+      console.log('📋 Form Data Collected:', expenseData);
+
+      // Validate required fields
+      if (!expenseData.description || !expenseData.amount_aed || !expenseData.date || !expenseData.status || !expenseData.payment_mode) {
+        console.error('❌ Validation Failed - Missing fields:', {
+          description: expenseData.description,
+          amount_aed: expenseData.amount_aed,
+          date: expenseData.date,
+          status: expenseData.status,
+          payment_mode: expenseData.payment_mode,
+        });
+        toast.error('Please fill in all required fields');
+        return;
+      }
+
+      console.log('✅ Validation Passed - Sending to API...');
+      console.log('📤 API Request Payload:', JSON.stringify(expenseData, null, 2));
+
+      const response = await adminAPI.createExpenseRecord(expenseData);
+      
+      console.log('📥 API Response:', response);
+      console.log('Response Status:', response.status);
+      console.log('Response Data:', response.data);
+      
+      if (response.data.success) {
+        console.log('✅ Expense Record Created Successfully');
+        const newExpense: ExpenseRecord = {
+          id: response.data.data.id || `EXP-${String(expenseRecords.length + 1).padStart(3, '0')}`,
+          category: finalCategory,
+          vendor: formData.get('vendor') as string,
+          description: expenseData.description,
+          amount: expenseData.amount_aed,
+          date: expenseData.date,
+          status: expenseData.status,
+          paymentMode: paymentMode,
+        };
+        setExpenseRecords([newExpense, ...expenseRecords]);
+        setShowAddExpenseModal(false);
+        setExpensePaymentMode('Cash');
+        setExpenseCategory('Operations');
+        setVendorInput('');
+        toast.success('Expense record added successfully!');
+      } else {
+        console.error('❌ API returned success:false', response.data);
+        toast.error(response.data.message || 'Failed to add expense record');
+      }
+    } catch (error: any) {
+      console.error('❌ Error adding expense:', error);
+      console.error('Error Message:', error.message);
+      console.error('Error Response:', error.response);
+      console.error('Error Response Data:', error.response?.data);
+      console.error('Error Response Status:', error.response?.status);
+      console.error('Error Response Headers:', error.response?.headers);
+      
+      const errorMessage = error.response?.data?.message || error.response?.data?.details || error.message || 'Failed to add expense record';
+      toast.error(errorMessage);
+    }
   };
 
   const handleAddBalanceEntry = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const type = formData.get('type') as string;
+    const type = formData.get('type') as 'income' | 'expense';
+    const category = formData.get('category') as string;
     const label = formData.get('label') as string;
     const amount = Number(formData.get('amount'));
     const paymentModeValue = formData.get('paymentMode') as string;
     const customPaymentMode = formData.get('customPaymentMode') as string;
     const finalPaymentMode = paymentModeValue === 'Others' ? customPaymentMode : paymentModeValue;
     
-    const newItem: BalanceSheetItem = { label, amount, paymentMode: finalPaymentMode };
+    const newItem: BalanceSheetItem = { 
+      category, 
+      label, 
+      amount, 
+      paymentMode: finalPaymentMode,
+      type 
+    };
     
-    if (type === 'asset') {
+    if (type === 'income') {
       setAssets([...assets, newItem]);
     } else {
       setLiabilities([...liabilities, newItem]);
@@ -515,11 +1086,13 @@ export default function AdminDashboard() {
       registrationLink: formData.get('registrationLink') as string,
       maxParticipants: Number(formData.get('maxParticipants')) || undefined,
       category: formData.get('category') as string,
+      bannerImage: eventBannerPreview || undefined,
       status: 'draft',
       createdAt: new Date().toISOString().split('T')[0],
     };
     setEvents([newEvent, ...events]);
     setShowAddEventModal(false);
+    setEventBannerPreview(null);
   };
 
   const handlePublishEvent = (eventId: string) => {
@@ -549,6 +1122,170 @@ export default function AdminDashboard() {
     setAnnouncements(announcements.map(announcement => 
       announcement.id === announcementId ? { ...announcement, status: 'published' } : announcement
     ));
+  };
+
+  // Job Handlers
+  const handleAddJob = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    
+    const newJob: Job = {
+      id: `JOB-${String(jobs.length + 1).padStart(3, '0')}`,
+      jobTitle: formData.get('jobTitle') as string,
+      description: formData.get('description') as string,
+      role: formData.get('role') as string,
+      applicationLink: formData.get('applicationLink') as string,
+      applyByDate: formData.get('applyByDate') as string,
+      location: formData.get('location') as string,
+      employmentType: formData.get('employmentType') as string,
+      experienceLevel: formData.get('experienceLevel') as string,
+      salary: formData.get('salary') as string,
+      status: 'published',
+      createdAt: new Date().toISOString().split('T')[0],
+      applicants: []
+    };
+    
+    setJobs([...jobs, newJob]);
+    setShowAddJobModal(false);
+  };
+
+  const handlePublishJob = (jobId: string) => {
+    setJobs(jobs.map(job => 
+      job.id === jobId ? { ...job, status: 'published' } : job
+    ));
+  };
+
+  // Membership Application Handlers
+  const handleApproveApplication = (applicationId: string) => {
+    const application = pendingApplications.find(app => app.id === applicationId);
+    if (!application) return;
+
+    // Update application status
+    setPendingApplications(pendingApplications.map(app =>
+      app.id === applicationId ? { ...app, status: 'approved' } : app
+    ));
+
+    // Create new member account with all registration details
+    const newMember: MemberAccount = {
+      id: `VARA-2026-${String(memberAccounts.length + 1).padStart(3, '0')}`,
+      name: application.fullName,
+      email: application.email,
+      membershipType: application.proceedWithMembershipFee === 'Yes' ? 'Premium' : 'Standard',
+      status: 'approved',
+      dateJoined: new Date().toISOString().split('T')[0],
+      expiryDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      phone: `${application.countryCode} ${application.contactNumber}`,
+      lastActive: new Date().toISOString().split('T')[0],
+      // All registration details
+      gender: application.gender,
+      ageCategory: application.ageCategory,
+      bloodGroup: application.bloodGroup,
+      profilePhoto: application.profilePhoto,
+      varaWhatsappGroup: application.varaWhatsappGroup,
+      companyName: application.companyName,
+      jobTitle: application.jobTitle,
+      visaStatus: application.visaStatus,
+      yearsInUAE: application.yearsInUAE,
+      monthsInUAE: application.monthsInUAE,
+      totalIndustryExperience: application.totalIndustryExperience,
+      primaryAreaOfWork: application.primaryAreaOfWork,
+      skillsets: application.skillsets,
+      otherSkill: application.otherSkill,
+      portfolioLink: application.portfolioLink,
+      interestedInVolunteering: application.interestedInVolunteering,
+      volunteeringAreas: application.volunteeringAreas,
+      country: application.country,
+      emirate: application.emirate,
+      areaName: application.areaName,
+      countryCode: application.countryCode,
+      contactNumber: application.contactNumber,
+      whatsappCountryCode: application.whatsappCountryCode,
+      whatsappNumber: application.whatsappNumber,
+      keralaDistrict: application.keralaDistrict,
+      proceedWithMembershipFee: application.proceedWithMembershipFee,
+      message: application.message,
+    };
+    
+    setMemberAccounts([...memberAccounts, newMember]);
+    setSelectedApplication(null);
+  };
+
+  const handleRejectApplication = (applicationId: string) => {
+    // Update application status to rejected
+    setPendingApplications(pendingApplications.map(app =>
+      app.id === applicationId ? { ...app, status: 'rejected' } : app
+    ));
+    
+    setSelectedApplication(null);
+  };
+
+  // RBAC Handler Functions
+  const handleAddRole = (newRole: Omit<Role, 'id' | 'createdAt'>) => {
+    const role: Role = {
+      ...newRole,
+      id: `role-${roles.length + 1}`,
+      createdAt: new Date().toISOString().split('T')[0],
+    };
+    setRoles([...roles, role]);
+    setShowAddRoleModal(false);
+  };
+
+  const handleEditRole = (roleId: string, updatedRole: Partial<Role>) => {
+    setRoles(roles.map(role => 
+      role.id === roleId ? { ...role, ...updatedRole } : role
+    ));
+    setShowEditRoleModal(false);
+    setSelectedRole(null);
+  };
+
+  const handleDeleteRole = (roleId: string) => {
+    // Check if any board members are assigned this role
+    const hasMembers = boardMembers.some(member => member.roleId === roleId);
+    if (hasMembers) {
+      alert('Cannot delete role that is assigned to board members. Please reassign members first.');
+      return;
+    }
+    setRoles(roles.filter(role => role.id !== roleId));
+  };
+
+  const handleAddBoardMember = (newMember: Omit<BoardMember, 'id' | 'assignedDate'>) => {
+    const member: BoardMember = {
+      ...newMember,
+      id: `bm-${boardMembers.length + 1}`,
+      assignedDate: new Date().toISOString().split('T')[0],
+    };
+    setBoardMembers([...boardMembers, member]);
+    setShowAddBoardMemberModal(false);
+  };
+
+  const handleEditBoardMember = (memberId: string, updatedMember: Partial<BoardMember>) => {
+    setBoardMembers(boardMembers.map(member => 
+      member.id === memberId ? { ...member, ...updatedMember } : member
+    ));
+    setShowEditBoardMemberModal(false);
+    setSelectedBoardMember(null);
+  };
+
+  const handleToggleMemberStatus = (memberId: string) => {
+    setBoardMembers(boardMembers.map(member => 
+      member.id === memberId 
+        ? { ...member, status: member.status === 'active' ? 'inactive' : 'active' } 
+        : member
+    ));
+  };
+
+  const handleRemoveBoardMember = (memberId: string) => {
+    if (confirm('Are you sure you want to remove this board member?')) {
+      setBoardMembers(boardMembers.filter(member => member.id !== memberId));
+    }
+  };
+
+  const getRoleById = (roleId: string) => roles.find(role => role.id === roleId);
+
+  const getPermissionsByRoleId = (roleId: string) => {
+    const role = roles.find(r => r.id === roleId);
+    if (!role) return [];
+    return availablePermissions.filter(perm => role.permissions.includes(perm.id));
   };
 
   // Removed unused filteredAccounts variable
@@ -806,12 +1543,6 @@ export default function AdminDashboard() {
               Notifications
               <span className={`ml-auto w-2 h-2 rounded-full animate-pulse ${isDarkMode ? 'bg-violet-400' : 'bg-violet-600'}`}></span>
             </button>
-            <button 
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300 ${isDarkMode ? 'text-white/60 hover:text-white hover:bg-white/5' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}`}
-            >
-              <HelpCircle className="w-5 h-5" />
-              Help & Support
-            </button>
           </div>
         </nav>
 
@@ -824,14 +1555,6 @@ export default function AdminDashboard() {
           >
             {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             {isDarkMode ? 'Light Mode' : 'Dark Mode'}
-          </button>
-          
-          {/* Settings */}
-          <button 
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300 ${isDarkMode ? 'text-white/60 hover:text-white hover:bg-white/5' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}`}
-          >
-            <Settings className="w-5 h-5" />
-            Settings
           </button>
 
           {/* Logout */}
@@ -907,57 +1630,211 @@ export default function AdminDashboard() {
 
         {/* Main Content */}
         <main className="flex-1 relative z-10 sidebar-dashboard-main">
-          <div className="space-y-8">
-          {/* Welcome Section */}
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div>
-                <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
-                  Admin Dashboard
-                  <Sparkles className={`inline-block w-6 h-6 ml-2 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`} />
-                </h1>
-                <p className={`mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>
-                  Manage memberships, accounts, and monitor VARA activities
-                </p>
-              </div>
-              
-            </div>
-          </div>
-
-          {/* Dashboard Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: '100ms' }}>
-            {dashboardStats.map((stat, index) => (
-              <div 
-                key={index}
-                className={`group relative rounded-2xl border p-6 transition-all duration-500 hover:scale-[1.03] hover:-translate-y-1 cursor-pointer overflow-hidden ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15 hover:shadow-xl hover:shadow-white/5' : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-lg'}`}
-              >
-                {/* Background gradient */}
-                <div className={`absolute inset-0 bg-gradient-to-br ${stat.trend === 'up' ? 'from-emerald-500/10' : 'from-violet-500/10'} to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500`}></div>
-                
-                <div className="relative z-10">
-                  <div className="flex items-start justify-between mb-3">
-                    <div className={`p-2.5 rounded-xl ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
-                      <stat.icon className={`w-5 h-5 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`} />
-                    </div>
-                    <span className={`text-xs px-2 py-1 rounded-lg font-medium ${
-                      stat.trend === 'up'
-                        ? isDarkMode ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
-                        : isDarkMode ? 'bg-violet-500/15 text-violet-400' : 'bg-violet-50 text-violet-700'
-                    }`}>
-                      {stat.change}
-                    </span>
-                  </div>
+          {/* Job Creation Section - Full Width Layout */}
+          {activeSection === 'jobs' ? (
+            <div className={`h-full ${isDarkMode ? 'bg-gray-900' : 'bg-gray-50'}`}>
+              <div className={`${isDarkMode ? 'bg-gray-800' : 'bg-white'} rounded-lg shadow-lg p-6`}>
+                <div className="flex justify-between items-center mb-6">
                   <div>
-                    <p className={`text-2xl font-bold mb-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{stat.value}</p>
-                    <p className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{stat.label}</p>
+                    <h2 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                      Job Creation
+                    </h2>
+                    <p className={`mt-1 text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                      Manage job postings and track applications
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setShowAddJobModal(true)}
+                    className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <Plus className="w-5 h-5 mr-2" />
+                    Create New Job
+                  </button>
+                </div>
+
+                {/* Search Bar */}
+                <div className="mb-6">
+                  <div className="relative">
+                    <Search className={`absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+                    <input
+                      type="text"
+                      placeholder="Search jobs..."
+                      value={jobsSearchTerm}
+                      onChange={(e) => setJobsSearchTerm(e.target.value)}
+                      className={`w-full pl-10 pr-4 py-2 border rounded-lg ${
+                        isDarkMode
+                          ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                          : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
+                      }`}
+                    />
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
 
-          {/* Main Content Sections */}
-          <div className="space-y-8">
+                {/* Jobs Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {jobs
+                    .filter(job =>
+                      job.jobTitle.toLowerCase().includes(jobsSearchTerm.toLowerCase()) ||
+                      job.role.toLowerCase().includes(jobsSearchTerm.toLowerCase()) ||
+                      job.location.toLowerCase().includes(jobsSearchTerm.toLowerCase())
+                    )
+                    .map((job) => (
+                      <div
+                        key={job.id}
+                        className={`p-6 rounded-lg border ${
+                          isDarkMode
+                            ? 'bg-gray-700 border-gray-600'
+                            : 'bg-white border-gray-200'
+                        } hover:shadow-lg transition-shadow cursor-pointer`}
+                        onClick={() => setSelectedJob(job)}
+                      >
+                        {/* Job Header */}
+                        <div className="flex justify-between items-start mb-4">
+                          <div className="flex-1">
+                            <h3 className={`text-lg font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                              {job.jobTitle}
+                            </h3>
+                            <p className={`text-sm mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                              {job.role}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-medium ${
+                              job.status === 'published'
+                                ? 'bg-green-100 text-green-800'
+                                : 'bg-yellow-100 text-yellow-800'
+                            }`}
+                          >
+                            {job.status === 'published' ? 'Published' : 'Draft'}
+                          </span>
+                        </div>
+
+                        {/* Job Details */}
+                        <div className="space-y-2 mb-4">
+                          <div className="flex items-center text-sm">
+                            <MapPin className={`w-4 h-4 mr-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+                            <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>
+                              {job.location}
+                            </span>
+                          </div>
+                          <div className="flex items-center text-sm">
+                            <Briefcase className={`w-4 h-4 mr-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+                            <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>
+                              {job.employmentType} • {job.experienceLevel}
+                            </span>
+                          </div>
+                          <div className="flex items-center text-sm">
+                            <Calendar className={`w-4 h-4 mr-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+                            <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>
+                              Apply by: {new Date(job.applyByDate).toLocaleDateString()}
+                            </span>
+                          </div>
+                          {job.salary && (
+                            <div className="flex items-center text-sm">
+                              <DollarSign className={`w-4 h-4 mr-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+                              <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>
+                                {job.salary}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Applicants Count */}
+                        <div className={`pt-4 border-t ${isDarkMode ? 'border-gray-600' : 'border-gray-200'}`}>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center">
+                              <Users className={`w-4 h-4 mr-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+                              <span className={`text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                                {job.applicants.length} Applicant{job.applicants.length !== 1 ? 's' : ''}
+                              </span>
+                            </div>
+                            {job.status === 'draft' && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handlePublishJob(job.id);
+                                }}
+                                className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                              >
+                                Publish
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+
+                {/* Empty State */}
+                {jobs.filter(job =>
+                  job.jobTitle.toLowerCase().includes(jobsSearchTerm.toLowerCase()) ||
+                  job.role.toLowerCase().includes(jobsSearchTerm.toLowerCase()) ||
+                  job.location.toLowerCase().includes(jobsSearchTerm.toLowerCase())
+                ).length === 0 && (
+                  <div className="text-center py-12">
+                    <Briefcase className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-gray-600' : 'text-gray-400'}`} />
+                    <p className={`text-lg ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                      {jobsSearchTerm ? 'No jobs found matching your search' : 'No jobs created yet'}
+                    </p>
+                    <p className={`text-sm mt-2 ${isDarkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                      {jobsSearchTerm ? 'Try adjusting your search terms' : 'Click "Create New Job" to get started'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-8">
+              {/* Welcome Section */}
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div>
+                    <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                      Admin Dashboard
+                      <Sparkles className={`inline-block w-6 h-6 ml-2 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`} />
+                    </h1>
+                    <p className={`mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>
+                      Manage memberships, accounts, and monitor VARA activities
+                    </p>
+                  </div>
+                  
+                </div>
+              </div>
+
+              {/* Dashboard Stats */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: '100ms' }}>
+                {dashboardStats.map((stat, index) => (
+                  <div 
+                    key={index}
+                    className={`group relative rounded-2xl border p-6 transition-all duration-500 hover:scale-[1.03] hover:-translate-y-1 cursor-pointer overflow-hidden ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15 hover:shadow-xl hover:shadow-white/5' : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-lg'}`}
+                  >
+                    {/* Background gradient */}
+                    <div className={`absolute inset-0 bg-gradient-to-br ${stat.trend === 'up' ? 'from-emerald-500/10' : 'from-violet-500/10'} to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500`}></div>
+                    
+                    <div className="relative z-10">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className={`p-2.5 rounded-xl ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
+                          <stat.icon className={`w-5 h-5 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`} />
+                        </div>
+                        <span className={`text-xs px-2 py-1 rounded-lg font-medium ${
+                          stat.trend === 'up'
+                            ? isDarkMode ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
+                            : isDarkMode ? 'bg-violet-500/15 text-violet-400' : 'bg-violet-50 text-violet-700'
+                        }`}>
+                          {stat.change}
+                        </span>
+                      </div>
+                      <div>
+                        <p className={`text-2xl font-bold mb-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{stat.value}</p>
+                        <p className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{stat.label}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Main Content Sections */}
+              <div className="space-y-8">
             {/* Admin Profile Section */}
             {activeSection === 'profile' && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -1024,10 +1901,10 @@ export default function AdminDashboard() {
                     {/* Income Stats */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                       {[
-                        { label: 'Total Monthly Income', value: '$57,230', icon: CircleDollarSign, color: 'emerald' },
-                        { label: 'Membership Fees', value: '$31,030', icon: Users, color: 'blue' },
-                        { label: 'Event Revenue', value: '$16,200', icon: Receipt, color: 'violet' },
-                        { label: 'Other Sources', value: '$10,000', icon: PiggyBank, color: 'amber' },
+                        { label: 'Total Monthly Income', value: `AED ${calculateTotalIncome().toLocaleString()}`, icon: CircleDollarSign, color: 'emerald' },
+                        { label: 'Membership Fees', value: `AED ${calculateCategoryBreakdown(incomeRecords, 'income').reduce((sum, cat) => cat.label.toLowerCase().includes('fee') ? sum + cat.value : sum, 0).toLocaleString()}`, icon: Users, color: 'blue' },
+                        { label: 'Event Revenue', value: `AED ${calculateCategoryBreakdown(incomeRecords, 'income').reduce((sum, cat) => cat.label.toLowerCase().includes('event') ? sum + cat.value : sum, 0).toLocaleString()}`, icon: Receipt, color: 'violet' },
+                        { label: 'Other Sources', value: `AED ${calculateCategoryBreakdown(incomeRecords, 'income').reduce((sum, cat) => !cat.label.toLowerCase().includes('fee') && !cat.label.toLowerCase().includes('event') ? sum + cat.value : sum, 0).toLocaleString()}`, icon: PiggyBank, color: 'amber' },
                       ].map((stat, index) => (
                         <div 
                           key={index}
@@ -1083,6 +1960,41 @@ export default function AdminDashboard() {
                                 >
                                   <X className="w-3 h-3" />
                                 </button>
+                              )}
+                            </div>
+                            {/* Report Button */}
+                            <div className="relative">
+                              <button
+                                onClick={() => setReportDropdownOpen(reportDropdownOpen === 'income' ? null : 'income')}
+                                className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600 shadow-lg shadow-violet-500/30' : 'bg-violet-600 text-white hover:bg-violet-700'}`}
+                              >
+                                <FileText className="w-4 h-4" />
+                                Report
+                                <ChevronDown className={`w-4 h-4 transition-transform ${reportDropdownOpen === 'income' ? 'rotate-180' : ''}`} />
+                              </button>
+                              {reportDropdownOpen === 'income' && (
+                                <div className={`absolute right-0 mt-2 w-48 rounded-xl border shadow-xl z-50 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+                                  {[
+                                    { label: 'Today Report', value: 'today' },
+                                    { label: 'Weekly Report', value: 'weekly' },
+                                    { label: 'Monthly Report', value: 'monthly' },
+                                    { label: 'Yearly Report', value: 'yearly' },
+                                    { label: 'Custom Range', value: 'custom' },
+                                  ].map((option) => (
+                                    <button
+                                      key={option.value}
+                                      onClick={() => {
+                                        setReportType('income');
+                                        setReportPeriod(option.value as any);
+                                        setShowReportModal(true);
+                                        setReportDropdownOpen(null);
+                                      }}
+                                      className={`w-full px-4 py-3 text-left text-sm transition-colors first:rounded-t-xl last:rounded-b-xl ${isDarkMode ? 'hover:bg-white/5 text-white/70 hover:text-white' : 'hover:bg-gray-50 text-gray-700 hover:text-gray-900'}`}
+                                    >
+                                      {option.label}
+                                    </button>
+                                  ))}
+                                </div>
                               )}
                             </div>
                             <button
@@ -1150,7 +2062,7 @@ export default function AdminDashboard() {
                                   {record.description}
                                 </td>
                                 <td className={`px-6 py-4 text-sm font-semibold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
-                                  ${record.amount.toLocaleString()}
+                                  AED {record.amount.toLocaleString()}
                                 </td>
                                 <td className={`px-6 py-4 text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
                                   {formatDate(record.date)}
@@ -1161,13 +2073,37 @@ export default function AdminDashboard() {
                                   </span>
                                 </td>
                                 <td className="px-6 py-4 text-sm">
-                                  <span className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${
-                                    record.status === 'received'
-                                      ? isDarkMode ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : isDarkMode ? 'bg-amber-500/15 text-amber-400 border-amber-500/20' : 'bg-amber-50 text-amber-700 border-amber-200'
-                                  }`}>
-                                    {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
-                                  </span>
+                                  <div className="relative flex items-center gap-2">
+                                    <span className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${
+                                      record.status === 'received'
+                                        ? isDarkMode ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : isDarkMode ? 'bg-amber-500/15 text-amber-400 border-amber-500/20' : 'bg-amber-50 text-amber-700 border-amber-200'
+                                    }`}>
+                                      {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
+                                    </span>
+                                    {record.status === 'pending' && (
+                                      <div className="relative">
+                                        <button
+                                          onClick={() => setIncomeStatusMenuOpen(incomeStatusMenuOpen === record.id ? null : record.id)}
+                                          className={`p-1.5 rounded hover:bg-white/10 transition-colors ${isDarkMode ? 'text-white/60 hover:text-white' : 'text-gray-600 hover:text-gray-900'}`}
+                                          disabled={statusUpdating === record.id}
+                                        >
+                                          <MoreVertical className="w-4 h-4" />
+                                        </button>
+                                        {incomeStatusMenuOpen === record.id && (
+                                          <div className={`absolute top-full right-0 mt-1 w-40 rounded-lg shadow-lg z-50 ${isDarkMode ? 'bg-gray-800 border border-white/10' : 'bg-white border border-gray-200'}`}>
+                                            <button
+                                              onClick={() => handleStatusUpdate(record.id, 'income', 'received')}
+                                              disabled={statusUpdating === record.id}
+                                              className={`w-full px-4 py-2 text-sm text-left rounded-lg hover:bg-emerald-500/20 transition-colors ${isDarkMode ? 'text-white/80 hover:text-emerald-400' : 'text-gray-700 hover:text-emerald-700'} disabled:opacity-50`}
+                                            >
+                                              Mark as Received
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             ))}
@@ -1209,10 +2145,10 @@ export default function AdminDashboard() {
                     {/* Expense Stats */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                       {[
-                        { label: 'Total Expenses', value: '$18,400', icon: CircleDollarSign, color: 'red' },
-                        { label: 'Operations Cost', value: '$5,700', icon: Building2, color: 'blue' },
-                        { label: 'Marketing Cost', value: '$3,750', icon: Megaphone, color: 'violet' },
-                        { label: 'Other Expenses', value: '$8,950', icon: ShoppingCart, color: 'amber' },
+                        { label: 'Total Expenses', value: `AED ${calculateTotalExpense().toLocaleString()}`, icon: CircleDollarSign, color: 'red' },
+                        { label: 'Operations Cost', value: `AED ${calculateCategoryBreakdown(expenseRecords, 'expense').reduce((sum, cat) => cat.label.toLowerCase().includes('operation') || cat.label.toLowerCase().includes('admin') ? sum + cat.value : sum, 0).toLocaleString()}`, icon: Building2, color: 'blue' },
+                        { label: 'Marketing Cost', value: `AED ${calculateCategoryBreakdown(expenseRecords, 'expense').reduce((sum, cat) => cat.label.toLowerCase().includes('marketing') ? sum + cat.value : sum, 0).toLocaleString()}`, icon: Megaphone, color: 'violet' },
+                        { label: 'Other Expenses', value: `AED ${calculateCategoryBreakdown(expenseRecords, 'expense').reduce((sum, cat) => !cat.label.toLowerCase().includes('operation') && !cat.label.toLowerCase().includes('admin') && !cat.label.toLowerCase().includes('marketing') ? sum + cat.value : sum, 0).toLocaleString()}`, icon: ShoppingCart, color: 'amber' },
                       ].map((stat, index) => (
                         <div 
                           key={index}
@@ -1270,6 +2206,41 @@ export default function AdminDashboard() {
                                 </button>
                               )}
                             </div>
+                            {/* Report Button */}
+                            <div className="relative">
+                              <button
+                                onClick={() => setReportDropdownOpen(reportDropdownOpen === 'expense' ? null : 'expense')}
+                                className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600 shadow-lg shadow-violet-500/30' : 'bg-violet-600 text-white hover:bg-violet-700'}`}
+                              >
+                                <FileText className="w-4 h-4" />
+                                Report
+                                <ChevronDown className={`w-4 h-4 transition-transform ${reportDropdownOpen === 'expense' ? 'rotate-180' : ''}`} />
+                              </button>
+                              {reportDropdownOpen === 'expense' && (
+                                <div className={`absolute right-0 mt-2 w-48 rounded-xl border shadow-xl z-50 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+                                  {[
+                                    { label: 'Today Report', value: 'today' },
+                                    { label: 'Weekly Report', value: 'weekly' },
+                                    { label: 'Monthly Report', value: 'monthly' },
+                                    { label: 'Yearly Report', value: 'yearly' },
+                                    { label: 'Custom Range', value: 'custom' },
+                                  ].map((option) => (
+                                    <button
+                                      key={option.value}
+                                      onClick={() => {
+                                        setReportType('expense');
+                                        setReportPeriod(option.value as any);
+                                        setShowReportModal(true);
+                                        setReportDropdownOpen(null);
+                                      }}
+                                      className={`w-full px-4 py-3 text-left text-sm transition-colors first:rounded-t-xl last:rounded-b-xl ${isDarkMode ? 'hover:bg-white/5 text-white/70 hover:text-white' : 'hover:bg-gray-50 text-gray-700 hover:text-gray-900'}`}
+                                    >
+                                      {option.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                             <button
                               onClick={() => setShowAddExpenseModal(true)}
                               className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-red-500 text-white hover:bg-red-600 shadow-lg shadow-red-500/30' : 'bg-red-600 text-white hover:bg-red-700'}`}
@@ -1307,59 +2278,96 @@ export default function AdminDashboard() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/[0.06]">
-                            {expenseRecords
-                              .filter(record => {
-                                if (!expensesSearchTerm) return true;
-                                const searchTerm = expensesSearchTerm.toLowerCase();
-                                return (
-                                  record.category.toLowerCase().includes(searchTerm) ||
-                                  record.description.toLowerCase().includes(searchTerm) ||
-                                  record.amount.toString().includes(searchTerm) ||
-                                  record.paymentMode.toLowerCase().includes(searchTerm) ||
-                                  record.status.toLowerCase().includes(searchTerm) ||
-                                  record.id.toLowerCase().includes(searchTerm)
-                                );
-                              })
-                              .map((record) => (
-                              <tr 
-                                key={record.id}
-                                className={`transition-colors duration-200 ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-gray-50'}`}
-                              >
-                                <td className={`px-6 py-4 text-sm font-mono ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
-                                  {record.id}
-                                </td>
-                                <td className={`px-6 py-4 text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
-                                  <span className={`px-2.5 py-1 rounded-lg text-xs ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
-                                    {record.category}
-                                  </span>
-                                </td>
-                                <td className={`px-6 py-4 text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
-                                  {record.description}
-                                </td>
-                                <td className={`px-6 py-4 text-sm font-semibold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>
-                                  ${record.amount.toLocaleString()}
-                                </td>
-                                <td className={`px-6 py-4 text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
-                                  {formatDate(record.date)}
-                                </td>
-                                <td className={`px-6 py-4 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
-                                  <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-700'}`}>
-                                    {record.paymentMode}
-                                  </span>
-                                </td>
-                                <td className="px-6 py-4 text-sm">
-                                  <span className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${
-                                    record.status === 'paid'
-                                      ? isDarkMode ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : isDarkMode ? 'bg-amber-500/15 text-amber-400 border-amber-500/20' : 'bg-amber-50 text-amber-700 border-amber-200'
-                                  }`}>
-                                    {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
-                                  </span>
+                            {expenseRecords.length === 0 ? (
+                              <tr>
+                                <td colSpan={7} className="px-6 py-12 text-center">
+                                  <div>
+                                    <ArrowDownCircle className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-white/20' : 'text-gray-300'}`} />
+                                    <p className={`text-lg font-medium mb-2 ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>No expense records yet</p>
+                                    <p className={`text-sm ${isDarkMode ? 'text-white/40' : 'text-gray-500'}`}>Click "Add Expense" button above to create your first expense record</p>
+                                  </div>
                                 </td>
                               </tr>
-                            ))}
+                            ) : (
+                              expenseRecords
+                                .filter(record => {
+                                  if (!expensesSearchTerm) return true;
+                                  const searchTerm = expensesSearchTerm.toLowerCase();
+                                  return (
+                                    record.category.toLowerCase().includes(searchTerm) ||
+                                    record.description.toLowerCase().includes(searchTerm) ||
+                                    record.amount.toString().includes(searchTerm) ||
+                                    record.paymentMode.toLowerCase().includes(searchTerm) ||
+                                    record.status.toLowerCase().includes(searchTerm) ||
+                                    record.id.toLowerCase().includes(searchTerm)
+                                  );
+                                })
+                                .map((record) => (
+                                <tr 
+                                  key={record.id}
+                                  className={`transition-colors duration-200 ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-gray-50'}`}
+                                >
+                                  <td className={`px-6 py-4 text-sm font-mono ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
+                                    {record.id}
+                                  </td>
+                                  <td className={`px-6 py-4 text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                                    <span className={`px-2.5 py-1 rounded-lg text-xs ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
+                                      {record.category}
+                                    </span>
+                                  </td>
+                                  <td className={`px-6 py-4 text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
+                                    {record.description}
+                                  </td>
+                                  <td className={`px-6 py-4 text-sm font-semibold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>
+                                    AED {record.amount.toLocaleString()}
+                                  </td>
+                                  <td className={`px-6 py-4 text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
+                                    {formatDate(record.date)}
+                                  </td>
+                                  <td className={`px-6 py-4 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
+                                    <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-700'}`}>
+                                      {record.paymentMode}
+                                    </span>
+                                  </td>
+                                  <td className="px-6 py-4 text-sm">
+                                    <div className="relative flex items-center gap-2">
+                                      <span className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${
+                                        record.status === 'paid'
+                                          ? isDarkMode ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : isDarkMode ? 'bg-amber-500/15 text-amber-400 border-amber-500/20' : 'bg-amber-50 text-amber-700 border-amber-200'
+                                      }`}>
+                                        {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
+                                      </span>
+                                      {record.status === 'pending' && (
+                                        <div className="relative">
+                                          <button
+                                            onClick={() => setExpenseStatusMenuOpen(expenseStatusMenuOpen === record.id ? null : record.id)}
+                                            className={`p-1.5 rounded hover:bg-white/10 transition-colors ${isDarkMode ? 'text-white/60 hover:text-white' : 'text-gray-600 hover:text-gray-900'}`}
+                                            disabled={statusUpdating === record.id}
+                                          >
+                                            <MoreVertical className="w-4 h-4" />
+                                          </button>
+                                          {expenseStatusMenuOpen === record.id && (
+                                            <div className={`absolute top-full right-0 mt-1 w-40 rounded-lg shadow-lg z-50 ${isDarkMode ? 'bg-gray-800 border border-white/10' : 'bg-white border border-gray-200'}`}>
+                                              <button
+                                                onClick={() => handleStatusUpdate(record.id, 'expense', 'paid')}
+                                                disabled={statusUpdating === record.id}
+                                                className={`w-full px-4 py-2 text-sm text-left rounded-lg hover:bg-emerald-500/20 transition-colors ${isDarkMode ? 'text-white/80 hover:text-emerald-400' : 'text-gray-700 hover:text-emerald-700'} disabled:opacity-50`}
+                                              >
+                                                Mark as Paid
+                                              </button>
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))
+                            )}
                           </tbody>
                         </table>
+
                       </div>
                       
                       {/* No Results Message for Expenses */}
@@ -1393,84 +2401,188 @@ export default function AdminDashboard() {
                 {/* Balance Sheet Section */}
                 {accountsSubSection === 'balance' && (
                   <>
-                    {/* Add Balance Button */}
-                    <div className="flex justify-end mb-4">
-                      <button
-                        onClick={() => setShowAddBalanceModal(true)}
-                        className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600 shadow-lg shadow-violet-500/30' : 'bg-violet-600 text-white hover:bg-violet-700'}`}
-                      >
-                        <UserPlus className="w-4 h-4" />
-                        Add Entry
-                      </button>
+                    {/* Report Button */}
+                    <div className="flex justify-end gap-3 mb-4">
+                      <div className="relative">
+                        <button
+                          onClick={() => setReportDropdownOpen(reportDropdownOpen === 'balance' ? null : 'balance')}
+                          className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600 shadow-lg shadow-violet-500/30' : 'bg-violet-600 text-white hover:bg-violet-700'}`}
+                        >
+                          <FileText className="w-4 h-4" />
+                          Report
+                          <ChevronDown className={`w-4 h-4 transition-transform ${reportDropdownOpen === 'balance' ? 'rotate-180' : ''}`} />
+                        </button>
+                        {reportDropdownOpen === 'balance' && (
+                          <div className={`absolute right-0 mt-2 w-48 rounded-xl border shadow-xl z-50 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+                            {[
+                              { label: 'Today Report', value: 'today' },
+                              { label: 'Weekly Report', value: 'weekly' },
+                              { label: 'Monthly Report', value: 'monthly' },
+                              { label: 'Yearly Report', value: 'yearly' },
+                              { label: 'Custom Range', value: 'custom' },
+                            ].map((option) => (
+                              <button
+                                key={option.value}
+                                onClick={() => {
+                                  setReportType('balance');
+                                  setReportPeriod(option.value as any);
+                                  setShowReportModal(true);
+                                  setReportDropdownOpen(null);
+                                }}
+                                className={`w-full px-4 py-3 text-left text-sm transition-colors first:rounded-t-xl last:rounded-b-xl ${isDarkMode ? 'hover:bg-white/5 text-white/70 hover:text-white' : 'hover:bg-gray-50 text-gray-700 hover:text-gray-900'}`}
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Total Summary Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                      <div className={`p-6 rounded-2xl border ${isDarkMode ? 'bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-500/20' : 'bg-gradient-to-br from-emerald-50 to-white border-emerald-200'}`}>
+                        <div className="flex items-center gap-3 mb-2">
+                          <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-emerald-500/10' : 'bg-emerald-100'}`}>
+                            <ArrowUpCircle className={`w-5 h-5 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                          </div>
+                          <span className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Total Income</span>
+                        </div>
+                        <p className={`text-3xl font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
+                          AED {calculateTotalIncome().toLocaleString()}
+                        </p>
+                      </div>
+
+                      <div className={`p-6 rounded-2xl border ${isDarkMode ? 'bg-gradient-to-br from-red-500/10 to-transparent border-red-500/20' : 'bg-gradient-to-br from-red-50 to-white border-red-200'}`}>
+                        <div className="flex items-center gap-3 mb-2">
+                          <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-red-500/10' : 'bg-red-100'}`}>
+                            <ArrowDownCircle className={`w-5 h-5 ${isDarkMode ? 'text-red-400' : 'text-red-600'}`} />
+                          </div>
+                          <span className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Total Expenses</span>
+                        </div>
+                        <p className={`text-3xl font-bold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>
+                          AED {calculateTotalExpense().toLocaleString()}
+                        </p>
+                      </div>
+
+                      <div className={`p-6 rounded-2xl border ${isDarkMode ? 'bg-gradient-to-br from-violet-500/10 to-transparent border-violet-500/20' : 'bg-gradient-to-br from-violet-50 to-white border-violet-200'}`}>
+                        <div className="flex items-center gap-3 mb-2">
+                          <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-violet-500/10' : 'bg-violet-100'}`}>
+                            <BarChart3 className={`w-5 h-5 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`} />
+                          </div>
+                          <span className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Net Profit</span>
+                        </div>
+                        <p className={`text-3xl font-bold ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`}>
+                          AED {(calculateTotalIncome() - calculateTotalExpense()).toLocaleString()}
+                        </p>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      {/* Assets */}
+                      {/* Income by Category */}
                       <div className={`rounded-2xl border overflow-hidden ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-white border-gray-200'}`}>
                         <div className={`p-6 border-b ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-200'}`}>
                           <h3 className={`text-lg font-bold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
                             <TrendingUp className="w-5 h-5 text-emerald-400" />
-                            Assets
+                            Income by Category
                           </h3>
                         </div>
-                        <div className="p-6 space-y-4">
-                          {assets.map((asset, index) => (
-                            <div 
-                              key={index}
-                              className={`flex items-center justify-between p-4 rounded-xl transition-all duration-300 hover:scale-[1.02] ${isDarkMode ? 'bg-white/[0.02] hover:bg-white/[0.04]' : 'bg-gray-50 hover:bg-gray-100'}`}
-                            >
-                              <div className="flex flex-col gap-1">
-                                <span className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{asset.label}</span>
-                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${isDarkMode ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-700'}`}>
-                                  {asset.paymentMode}
-                                </span>
+                        <div className="p-6 space-y-3">
+                          {Object.entries(
+                            incomeRecords.reduce((acc, item) => {
+                              const source = item.source || 'Uncategorized';
+                              if (!acc[source]) acc[source] = { total: 0, items: [] };
+                              acc[source].total += item.amount || 0;
+                              acc[source].items.push(item);
+                              return acc;
+                            }, {} as Record<string, { total: number; items: IncomeRecord[] }>)
+                          ).map(([source, data]) => (
+                            <div key={source} className={`rounded-xl overflow-hidden ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                              <div className={`p-4 ${isDarkMode ? 'bg-emerald-500/5' : 'bg-emerald-50'}`}>
+                                <div className="flex items-center justify-between">
+                                  <span className={`text-sm font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>{source}</span>
+                                  <span className={`text-lg font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
+                                    AED {data.total.toLocaleString()}
+                                  </span>
+                                </div>
                               </div>
-                              <span className={`text-lg font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
-                                ${asset.amount.toLocaleString()}
-                              </span>
+                              <div className="p-3 space-y-2">
+                                {data.items.map((item, idx) => (
+                                  <div key={idx} className="flex items-center justify-between text-sm">
+                                    <div className="flex flex-col gap-0.5">
+                                      <span className={`${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{item.description}</span>
+                                      <span className={`text-xs px-2 py-0.5 rounded w-fit ${isDarkMode ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>
+                                        {item.paymentMode}
+                                      </span>
+                                    </div>
+                                    <span className={`font-semibold ${isDarkMode ? 'text-white/90' : 'text-gray-900'}`}>
+                                      AED {(item.amount || 0).toLocaleString()}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
                           ))}
-                          <div className={`pt-4 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-200'}`}>
+                          <div className={`pt-4 mt-4 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-200'}`}>
                             <div className="flex items-center justify-between">
-                              <span className={`text-base font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Total Assets</span>
+                              <span className={`text-base font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Total Income</span>
                               <span className={`text-xl font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
-                                ${assets.reduce((sum, asset) => sum + asset.amount, 0).toLocaleString()}
+                                AED {calculateTotalIncome().toLocaleString()}
                               </span>
                             </div>
                           </div>
                         </div>
                       </div>
 
-                      {/* Liabilities */}
+                      {/* Expenses by Category */}
                       <div className={`rounded-2xl border overflow-hidden ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-white border-gray-200'}`}>
                         <div className={`p-6 border-b ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-200'}`}>
                           <h3 className={`text-lg font-bold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
                             <ArrowDownCircle className="w-5 h-5 text-red-400" />
-                            Liabilities
+                            Expenses by Category
                           </h3>
                         </div>
-                        <div className="p-6 space-y-4">
-                          {liabilities.map((liability, index) => (
-                            <div 
-                              key={index}
-                              className={`flex items-center justify-between p-4 rounded-xl transition-all duration-300 hover:scale-[1.02] ${isDarkMode ? 'bg-white/[0.02] hover:bg-white/[0.04]' : 'bg-gray-50 hover:bg-gray-100'}`}
-                            >
-                              <div className="flex flex-col gap-1">
-                                <span className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{liability.label}</span>
-                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${isDarkMode ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-700'}`}>
-                                  {liability.paymentMode}
-                                </span>
+                        <div className="p-6 space-y-3">
+                          {Object.entries(
+                            expenseRecords.reduce((acc, item) => {
+                              const category = item.category || 'Uncategorized';
+                              if (!acc[category]) acc[category] = { total: 0, items: [] };
+                              acc[category].total += item.amount || 0;
+                              acc[category].items.push(item);
+                              return acc;
+                            }, {} as Record<string, { total: number; items: ExpenseRecord[] }>)
+                          ).map(([category, data]) => (
+                            <div key={category} className={`rounded-xl overflow-hidden ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                              <div className={`p-4 ${isDarkMode ? 'bg-red-500/5' : 'bg-red-50'}`}>
+                                <div className="flex items-center justify-between">
+                                  <span className={`text-sm font-bold ${isDarkMode ? 'text-red-400' : 'text-red-700'}`}>{category}</span>
+                                  <span className={`text-lg font-bold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>
+                                    AED {data.total.toLocaleString()}
+                                  </span>
+                                </div>
                               </div>
-                              <span className={`text-lg font-bold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>
-                                ${liability.amount.toLocaleString()}
-                              </span>
+                              <div className="p-3 space-y-2">
+                                {data.items.map((item, idx) => (
+                                  <div key={idx} className="flex items-center justify-between text-sm">
+                                    <div className="flex flex-col gap-0.5">
+                                      <span className={`${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{item.description}</span>
+                                      <span className={`text-xs px-2 py-0.5 rounded w-fit ${isDarkMode ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>
+                                        {item.paymentMode}
+                                      </span>
+                                    </div>
+                                    <span className={`font-semibold ${isDarkMode ? 'text-white/90' : 'text-gray-900'}`}>
+                                      AED {(item.amount || 0).toLocaleString()}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
                           ))}
-                          <div className={`pt-4 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-200'}`}>
+                          <div className={`pt-4 mt-4 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-200'}`}>
                             <div className="flex items-center justify-between">
-                              <span className={`text-base font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Total Liabilities</span>
+                              <span className={`text-base font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Total Expenses</span>
                               <span className={`text-xl font-bold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>
-                                ${liabilities.reduce((sum, liability) => sum + liability.amount, 0).toLocaleString()}
+                                AED {calculateTotalExpense().toLocaleString()}
                               </span>
                             </div>
                           </div>
@@ -1478,7 +2590,7 @@ export default function AdminDashboard() {
                       </div>
                     </div>
 
-                    {/* Net Balance */}
+                    {/* Net Profit/Loss Summary */}
                     <div className={`rounded-2xl border p-8 relative overflow-hidden group hover:scale-[1.01] transition-all duration-500 ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15 hover:shadow-2xl hover:shadow-violet-500/20' : 'bg-white border-gray-200 hover:border-violet-300 hover:shadow-xl'}`}>
                       <div className="absolute inset-0 bg-gradient-to-br from-violet-500/10 via-purple-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
                       <div className="relative z-10">
@@ -1486,27 +2598,55 @@ export default function AdminDashboard() {
                           <div>
                             <h3 className={`text-2xl font-bold flex items-center gap-3 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
                               <BarChart3 className="w-7 h-7 text-violet-400" />
-                              Net Balance
+                              Profit & Loss Statement
                             </h3>
                             <p className={`text-sm mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
-                              Total Assets - Total Liabilities
+                              Total Income - Total Expenses = Net Profit
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className={`text-4xl font-bold ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`}>
-                              ${(assets.reduce((sum, a) => sum + a.amount, 0) - liabilities.reduce((sum, l) => sum + l.amount, 0)).toLocaleString()}
+                            <p className={`text-sm mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Net Profit</p>
+                            <p className={`text-4xl font-bold ${(calculateTotalIncome() - calculateTotalExpense()) >= 0 ? (isDarkMode ? 'text-emerald-400' : 'text-emerald-600') : (isDarkMode ? 'text-red-400' : 'text-red-600')}`}>
+                              AED {Math.abs(calculateTotalIncome() - calculateTotalExpense()).toLocaleString()}
+                            </p>
+                            <p className={`text-xs mt-1 ${(calculateTotalIncome() - calculateTotalExpense()) >= 0 ? (isDarkMode ? 'text-emerald-400/70' : 'text-emerald-600/70') : (isDarkMode ? 'text-red-400/70' : 'text-red-600/70')}`}>
+                              {(calculateTotalIncome() - calculateTotalExpense()) >= 0 ? 'Profit' : 'Loss'}
                             </p>
                           </div>
                         </div>
                         
-                        {/* Financial Health Progress Bar */}
+                        {/* Calculation Breakdown */}
+                        <div className={`grid grid-cols-3 gap-4 p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                          <div className="text-center">
+                            <p className={`text-sm mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Income</p>
+                            <p className={`text-xl font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
+                              AED {calculateTotalIncome().toLocaleString()}
+                            </p>
+                          </div>
+                          <div className="text-center flex items-center justify-center">
+                            <span className={`text-2xl font-bold ${isDarkMode ? 'text-white/30' : 'text-gray-300'}`}>−</span>
+                          </div>
+                          <div className="text-center">
+                            <p className={`text-sm mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Expenses</p>
+                            <p className={`text-xl font-bold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>
+                              AED {calculateTotalExpense().toLocaleString()}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Financial Health Indicator */}
                         <div className={`mt-6 p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
                           <div className="flex items-center justify-between mb-2">
                             <span className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Financial Health</span>
-                            <span className={`text-sm font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>Excellent</span>
+                            <span className={`text-sm font-bold ${(calculateTotalIncome() - calculateTotalExpense()) >= 40000 ? (isDarkMode ? 'text-emerald-400' : 'text-emerald-600') : (calculateTotalIncome() - calculateTotalExpense()) >= 20000 ? (isDarkMode ? 'text-yellow-400' : 'text-yellow-600') : (isDarkMode ? 'text-red-400' : 'text-red-600')}`}>
+                              {(calculateTotalIncome() - calculateTotalExpense()) >= 40000 ? 'Excellent' : (calculateTotalIncome() - calculateTotalExpense()) >= 20000 ? 'Good' : 'Needs Attention'}
+                            </span>
                           </div>
                           <div className={`w-full h-3 rounded-full overflow-hidden ${isDarkMode ? 'bg-white/5' : 'bg-gray-200'}`}>
-                            <div className="h-full bg-gradient-to-r from-emerald-500 to-violet-500 rounded-full animate-pulse" style={{ width: '85%' }}></div>
+                            <div 
+                              className={`h-full rounded-full transition-all duration-500 ${(calculateTotalIncome() - calculateTotalExpense()) >= 40000 ? 'bg-gradient-to-r from-emerald-500 to-violet-500' : (calculateTotalIncome() - calculateTotalExpense()) >= 20000 ? 'bg-gradient-to-r from-yellow-500 to-orange-500' : 'bg-gradient-to-r from-red-500 to-orange-500'}`}
+                              style={{ width: `${Math.min(((calculateTotalIncome() - calculateTotalExpense()) / 50000) * 100, 100)}%` }}
+                            ></div>
                           </div>
                         </div>
                       </div>
@@ -1555,6 +2695,41 @@ export default function AdminDashboard() {
                             </button>
                           )}
                         </div>
+                        {/* Report Button */}
+                        <div className="relative">
+                          <button
+                            onClick={() => setReportDropdownOpen(reportDropdownOpen === 'events' ? null : 'events')}
+                            className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600 shadow-lg shadow-blue-500/30' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                          >
+                            <FileText className="w-4 h-4" />
+                            Report
+                            <ChevronDown className={`w-4 h-4 transition-transform ${reportDropdownOpen === 'events' ? 'rotate-180' : ''}`} />
+                          </button>
+                          {reportDropdownOpen === 'events' && (
+                            <div className={`absolute right-0 mt-2 w-48 rounded-xl border shadow-xl z-50 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+                              {[
+                                { label: 'Today Report', value: 'today' },
+                                { label: 'Weekly Report', value: 'weekly' },
+                                { label: 'Monthly Report', value: 'monthly' },
+                                { label: 'Yearly Report', value: 'yearly' },
+                                { label: 'Custom Range', value: 'custom' },
+                              ].map((option) => (
+                                <button
+                                  key={option.value}
+                                  onClick={() => {
+                                    setReportType('events');
+                                    setReportPeriod(option.value as any);
+                                    setShowReportModal(true);
+                                    setReportDropdownOpen(null);
+                                  }}
+                                  className={`w-full px-4 py-3 text-left text-sm transition-colors first:rounded-t-xl last:rounded-b-xl ${isDarkMode ? 'hover:bg-white/5 text-white/70 hover:text-white' : 'hover:bg-gray-50 text-gray-700 hover:text-gray-900'}`}
+                                >
+                                  {option.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                         <button
                           onClick={() => setShowAddEventModal(true)}
                           className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600 shadow-lg shadow-violet-500/30' : 'bg-violet-600 text-white hover:bg-violet-700'}`}
@@ -1595,66 +2770,79 @@ export default function AdminDashboard() {
                         .map((event, index) => (
                         <div 
                           key={event.id}
-                          className={`rounded-2xl border p-6 transition-all duration-300 hover:scale-[1.01] ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15' : 'bg-white border-gray-200 hover:border-gray-300'}`}
+                          className={`rounded-2xl border overflow-hidden transition-all duration-300 hover:scale-[1.01] ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15' : 'bg-white border-gray-200 hover:border-gray-300'}`}
                           style={{ animationDelay: `${index * 50}ms` }}
                         >
-                          <div className="flex items-start justify-between mb-4">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-3 mb-2">
-                                <h3 className={`text-lg font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
-                                  {event.title}
-                                </h3>
-                                <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
-                                  event.status === 'published'
-                                    ? isDarkMode ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
-                                    : isDarkMode ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
-                                }`}>
-                                  {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
-                                </span>
-                                <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-700'}`}>
-                                  {event.category}
-                                </span>
-                              </div>
-                              <p className={`text-sm mb-4 ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
-                                {event.description}
-                              </p>
-                              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                <div>
-                                  <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Date</p>
-                                  <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{formatDate(event.date)}</p>
+                          {/* Banner Image */}
+                          {event.bannerImage && (
+                            <div className="w-full h-48 overflow-hidden">
+                              <img 
+                                src={event.bannerImage} 
+                                alt={event.title} 
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          )}
+                          
+                          <div className="p-6">
+                            <div className="flex items-start justify-between mb-4">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-3 mb-2">
+                                  <h3 className={`text-lg font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                                    {event.title}
+                                  </h3>
+                                  <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
+                                    event.status === 'published'
+                                      ? isDarkMode ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
+                                      : isDarkMode ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
+                                  }`}>
+                                    {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
+                                  </span>
+                                  <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-700'}`}>
+                                    {event.category}
+                                  </span>
                                 </div>
-                                <div>
-                                  <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Time</p>
-                                  <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{event.time}</p>
-                                </div>
-                                <div>
-                                  <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Location</p>
-                                  <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{event.location}</p>
-                                </div>
-                                {event.maxParticipants && (
+                                <p className={`text-sm mb-4 ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
+                                  {event.description}
+                                </p>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                   <div>
-                                    <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Max Participants</p>
-                                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{event.maxParticipants}</p>
+                                    <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Date</p>
+                                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{formatDate(event.date)}</p>
+                                  </div>
+                                  <div>
+                                    <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Time</p>
+                                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{event.time}</p>
+                                  </div>
+                                  <div>
+                                    <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Location</p>
+                                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{event.location}</p>
+                                  </div>
+                                  {event.maxParticipants && (
+                                    <div>
+                                      <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Max Participants</p>
+                                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{event.maxParticipants}</p>
+                                    </div>
+                                  )}
+                                </div>
+                                {event.registrationLink && (
+                                  <div className="mt-4">
+                                    <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Registration Link</p>
+                                    <a href={event.registrationLink} target="_blank" rel="noopener noreferrer" className={`text-sm ${isDarkMode ? 'text-violet-400 hover:text-violet-300' : 'text-violet-600 hover:text-violet-700'} break-all`}>
+                                      {event.registrationLink}
+                                    </a>
                                   </div>
                                 )}
                               </div>
-                              {event.registrationLink && (
-                                <div className="mt-4">
-                                  <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Registration Link</p>
-                                  <a href={event.registrationLink} target="_blank" rel="noopener noreferrer" className={`text-sm ${isDarkMode ? 'text-violet-400 hover:text-violet-300' : 'text-violet-600 hover:text-violet-700'} break-all`}>
-                                    {event.registrationLink}
-                                  </a>
-                                </div>
+                              {event.status === 'draft' && (
+                                <button
+                                  onClick={() => handlePublishEvent(event.id)}
+                                  className={`ml-4 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${isDarkMode ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
+                                >
+                                  Publish Event
+                                </button>
                               )}
                             </div>
-                            {event.status === 'draft' && (
-                              <button
-                                onClick={() => handlePublishEvent(event.id)}
-                                className={`ml-4 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${isDarkMode ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
-                              >
-                                Publish Event
-                              </button>
-                            )}
                           </div>
                         </div>
                       ))}
@@ -1720,6 +2908,41 @@ export default function AdminDashboard() {
                             >
                               <X className="w-3 h-3" />
                             </button>
+                          )}
+                        </div>
+                        {/* Report Button */}
+                        <div className="relative">
+                          <button
+                            onClick={() => setReportDropdownOpen(reportDropdownOpen === 'announcements' ? null : 'announcements')}
+                            className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600 shadow-lg shadow-blue-500/30' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+                          >
+                            <FileText className="w-4 h-4" />
+                            Report
+                            <ChevronDown className={`w-4 h-4 transition-transform ${reportDropdownOpen === 'announcements' ? 'rotate-180' : ''}`} />
+                          </button>
+                          {reportDropdownOpen === 'announcements' && (
+                            <div className={`absolute right-0 mt-2 w-48 rounded-xl border shadow-xl z-50 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+                              {[
+                                { label: 'Today Report', value: 'today' },
+                                { label: 'Weekly Report', value: 'weekly' },
+                                { label: 'Monthly Report', value: 'monthly' },
+                                { label: 'Yearly Report', value: 'yearly' },
+                                { label: 'Custom Range', value: 'custom' },
+                              ].map((option) => (
+                                <button
+                                  key={option.value}
+                                  onClick={() => {
+                                    setReportType('announcements');
+                                    setReportPeriod(option.value as any);
+                                    setShowReportModal(true);
+                                    setReportDropdownOpen(null);
+                                  }}
+                                  className={`w-full px-4 py-3 text-left text-sm transition-colors first:rounded-t-xl last:rounded-b-xl ${isDarkMode ? 'hover:bg-white/5 text-white/70 hover:text-white' : 'hover:bg-gray-50 text-gray-700 hover:text-gray-900'}`}
+                                >
+                                  {option.label}
+                                </button>
+                              ))}
+                            </div>
                           )}
                         </div>
                         <button
@@ -1858,98 +3081,192 @@ export default function AdminDashboard() {
                       Membership Details Overview
                     </h2>
                     
-                    {/* Search Input */}
-                    <div className="relative w-full sm:w-80">
-                      <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`} />
-                      <input
-                        type="text"
-                        placeholder="Search members by name, email, or ID..."
-                        value={membershipSearchTerm}
-                        onChange={(e) => setMembershipSearchTerm(e.target.value)}
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl text-sm transition-all duration-300 focus:outline-none focus:ring-2 ${isDarkMode 
-                          ? 'bg-white/5 border border-white/10 text-white placeholder:text-white/40 focus:bg-white/10 focus:border-white/20 focus:ring-violet-500/20' 
-                          : 'bg-gray-50 border border-gray-200 text-gray-900 placeholder:text-gray-500 focus:bg-white focus:border-violet-300 focus:ring-violet-500/20'}`}
-                      />
-                      {membershipSearchTerm && (
+                    <div className="flex flex-col sm:flex-row items-center gap-3">
+                      {/* Search Input */}
+                      <div className="relative w-full sm:w-80">
+                        <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`} />
+                        <input
+                          type="text"
+                          placeholder="Search members by name, email, or ID..."
+                          value={membershipSearchTerm}
+                          onChange={(e) => setMembershipSearchTerm(e.target.value)}
+                          className={`w-full pl-10 pr-4 py-2.5 rounded-xl text-sm transition-all duration-300 focus:outline-none focus:ring-2 ${isDarkMode 
+                            ? 'bg-white/5 border border-white/10 text-white placeholder:text-white/40 focus:bg-white/10 focus:border-white/20 focus:ring-violet-500/20' 
+                            : 'bg-gray-50 border border-gray-200 text-gray-900 placeholder:text-gray-500 focus:bg-white focus:border-violet-300 focus:ring-violet-500/20'}`}
+                        />
+                        {membershipSearchTerm && (
+                          <button
+                            onClick={() => setMembershipSearchTerm('')}
+                            className={`absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10 text-white/40 hover:text-white/70' : 'hover:bg-gray-100 text-gray-400 hover:text-gray-600'}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      {/* Refresh Button */}
+                      <button
+                        onClick={() => {
+                          console.log('🔄 Manual refresh: Fetching members...');
+                          membersAPI.getAll()
+                            .then(res => {
+                              console.log('✅ Members refreshed:', res.data?.data?.length);
+                              if (res.data?.data) {
+                                setMemberAccounts(res.data.data);
+                                toast.success(`✅ Member list updated! ${res.data.data.length} members found.`);
+                              }
+                            })
+                            .catch(err => {
+                              console.error('❌ Refresh failed:', err);
+                              toast.error('Failed to refresh member list');
+                            });
+                        }}
+                        className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500/30 border border-cyan-500/30' : 'bg-cyan-100 text-cyan-700 hover:bg-cyan-200 border border-cyan-300'}`}
+                        title="Refresh member list from database"
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        Refresh
+                      </button>
+                      {/* Report Button */}
+                      <div className="relative">
                         <button
-                          onClick={() => setMembershipSearchTerm('')}
-                          className={`absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10 text-white/40 hover:text-white/70' : 'hover:bg-gray-100 text-gray-400 hover:text-gray-600'}`}
+                          onClick={() => setReportDropdownOpen(reportDropdownOpen === 'membership' ? null : 'membership')}
+                          className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600 shadow-lg shadow-violet-500/30' : 'bg-violet-600 text-white hover:bg-violet-700'}`}
                         >
-                          <X className="w-3 h-3" />
+                          <FileText className="w-4 h-4" />
+                          Report
+                          <ChevronDown className={`w-4 h-4 transition-transform ${reportDropdownOpen === 'membership' ? 'rotate-180' : ''}`} />
                         </button>
-                      )}
-                      
+                        {reportDropdownOpen === 'membership' && (
+                          <div className={`absolute right-0 mt-2 w-48 rounded-xl border shadow-xl z-50 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+                            {[
+                              { label: 'Today Report', value: 'today' },
+                              { label: 'Weekly Report', value: 'weekly' },
+                              { label: 'Monthly Report', value: 'monthly' },
+                              { label: 'Yearly Report', value: 'yearly' },
+                              { label: 'Custom Range', value: 'custom' },
+                            ].map((option) => (
+                              <button
+                                key={option.value}
+                                onClick={() => {
+                                  setReportType('membership');
+                                  setReportPeriod(option.value as any);
+                                  setShowReportModal(true);
+                                  setReportDropdownOpen(null);
+                                }}
+                                className={`w-full px-4 py-3 text-left text-sm transition-colors first:rounded-t-xl last:rounded-b-xl ${isDarkMode ? 'hover:bg-white/5 text-white/70 hover:text-white' : 'hover:bg-gray-50 text-gray-700 hover:text-gray-900'}`}
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <button className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600 shadow-lg shadow-violet-500/30' : 'bg-gray-900 text-white hover:bg-gray-800'}`}>
-                      <UserPlus className="w-4 h-4" />
-                        Add New Member
-                    </button>
                   </div>
 
-                  
+                  {/* Membership Stats Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                    <div className={`p-6 rounded-2xl border transition-all hover:scale-105 ${isDarkMode ? 'bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-500/20 hover:border-emerald-500/40' : 'bg-gradient-to-br from-emerald-50 to-white border-emerald-200 hover:border-emerald-300'}`}>
+                      <div className="flex items-center justify-between mb-3">
+                        <Users className={`w-6 h-6 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                        <span className={`text-sm font-medium ${isDarkMode ? 'text-emerald-400/70' : 'text-emerald-600/70'}`}>Active</span>
+                      </div>
+                      <p className={`text-3xl font-bold mb-1 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
+                        {calculateMemberStats().totalMembers}
+                      </p>
+                      <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Total Members</h3>
+                    </div>
+
+                    <div className={`p-6 rounded-2xl border transition-all hover:scale-105 ${isDarkMode ? 'bg-gradient-to-br from-blue-500/10 to-transparent border-blue-500/20 hover:border-blue-500/40' : 'bg-gradient-to-br from-blue-50 to-white border-blue-200 hover:border-blue-300'}`}>
+                      <div className="flex items-center justify-between mb-3">
+                        <CheckCircle2 className={`w-6 h-6 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                        <span className={`text-sm font-medium ${isDarkMode ? 'text-blue-400/70' : 'text-blue-600/70'}`}>Verified</span>
+                      </div>
+                      <p className={`text-3xl font-bold mb-1 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`}>
+                        {calculateMemberStats().activeMembers}
+                      </p>
+                      <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Active Memberships</h3>
+                    </div>
+
+                    <div className={`p-6 rounded-2xl border transition-all hover:scale-105 ${isDarkMode ? 'bg-gradient-to-br from-amber-500/10 to-transparent border-amber-500/20 hover:border-amber-500/40' : 'bg-gradient-to-br from-amber-50 to-white border-amber-200 hover:border-amber-300'}`}>
+                      <div className="flex items-center justify-between mb-3">
+                        <Clock className={`w-6 h-6 ${isDarkMode ? 'text-amber-400' : 'text-amber-600'}`} />
+                        <span className={`text-sm font-medium ${isDarkMode ? 'text-amber-400/70' : 'text-amber-600/70'}`}>Awaiting</span>
+                      </div>
+                      <p className={`text-3xl font-bold mb-1 ${isDarkMode ? 'text-amber-400' : 'text-amber-600'}`}>
+                        {calculateMemberStats().pendingMembers}
+                      </p>
+                      <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Pending Members</h3>
+                    </div>
+                  </div>
 
                   {/* Search Results Info */}
                   {membershipSearchTerm && (
                     <div className={`mb-4 text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
-                      Found {mockAccounts.filter(account => 
-                        account.name.toLowerCase().includes(membershipSearchTerm.toLowerCase()) ||
+                      Found {memberAccounts.filter(account => 
+                        account.full_name.toLowerCase().includes(membershipSearchTerm.toLowerCase()) ||
                         account.email.toLowerCase().includes(membershipSearchTerm.toLowerCase()) ||
-                        account.id.toLowerCase().includes(membershipSearchTerm.toLowerCase()) ||
-                        account.membershipType.toLowerCase().includes(membershipSearchTerm.toLowerCase())
+                        account.member_id.toLowerCase().includes(membershipSearchTerm.toLowerCase()) ||
+                        (account.company_name && account.company_name.toLowerCase().includes(membershipSearchTerm.toLowerCase())) ||
+                        (account.job_title && account.job_title.toLowerCase().includes(membershipSearchTerm.toLowerCase()))
                       ).length} member(s) matching "{membershipSearchTerm}"
                     </div>
                   )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {mockAccounts
+                    {memberAccounts
                       .filter(account => {
                         if (!membershipSearchTerm) return true;
                         const searchTerm = membershipSearchTerm.toLowerCase();
                         return (
-                          account.name.toLowerCase().includes(searchTerm) ||
+                          account.full_name.toLowerCase().includes(searchTerm) ||
                           account.email.toLowerCase().includes(searchTerm) ||
-                          account.id.toLowerCase().includes(searchTerm) ||
-                          account.membershipType.toLowerCase().includes(searchTerm) ||
-                          account.status.toLowerCase().includes(searchTerm)
+                          account.member_id.toLowerCase().includes(searchTerm) ||
+                          (account.company_name && account.company_name.toLowerCase().includes(searchTerm)) ||
+                          (account.job_title && account.job_title.toLowerCase().includes(searchTerm))
                         );
                       })
                       .map((account, index) => (
                       <div 
-                        key={account.id}
+                        key={account.member_id}
                         className={`group relative rounded-xl border p-6 transition-all duration-300 hover:scale-[1.02] hover:-translate-y-1 cursor-pointer ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15 hover:shadow-xl hover:shadow-white/5' : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-lg'}`}
                         style={{ animationDelay: `${index * 50}ms` }}
                       >
                         {/* Status indicator */}
                         <div className="flex items-center justify-between mb-4">
-                          <span className={`text-xs font-mono ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>{account.id}</span>
-                          <span className={`px-2 py-0.5 rounded-lg text-xs font-medium border ${getStatusColor(account.status)}`}>
-                            {account.status === 'approved' && <CheckCircle2 className="w-3 h-3 inline mr-1" />}
-                            {account.status === 'pending' && <Clock className="w-3 h-3 inline mr-1" />}
-                            {account.status === 'rejected' && <XCircle className="w-3 h-3 inline mr-1" />}
-                            {account.status.charAt(0).toUpperCase() + account.status.slice(1)}
+                          <span className={`text-xs font-mono ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>{account.member_id}</span>
+                          <span className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${isDarkMode ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                            <CheckCircle2 className="w-3 h-3 inline mr-1" />
+                            Approved
                           </span>
                         </div>
 
                         {/* Member info */}
                         <div className="space-y-3">
                           <div>
-                            <p className={`text-base font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{account.name}</p>
+                            <p className={`text-base font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{account.full_name}</p>
                             <p className={`text-sm mt-0.5 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{account.email}</p>
                           </div>
 
                           <div className={`pt-3 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-100'} space-y-2`}>
-                            <div className="flex items-center justify-between">
-                              <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Type:</span>
-                              <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{account.membershipType}</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Joined:</span>
-                              <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(account.dateJoined)}</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Expires:</span>
-                              <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(account.expiryDate)}</span>
-                            </div>
+                            {account.company_name && (
+                              <div className="flex items-center justify-between">
+                                <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Company:</span>
+                                <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{account.company_name}</span>
+                              </div>
+                            )}
+                            {account.job_title && (
+                              <div className="flex items-center justify-between">
+                                <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Position:</span>
+                                <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{account.job_title}</span>
+                              </div>
+                            )}
+                            {account.emirate && (
+                              <div className="flex items-center justify-between">
+                                <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Location:</span>
+                                <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{account.emirate}</span>
+                              </div>
+                            )}
                           </div>
 
                           <button 
@@ -1965,14 +3282,14 @@ export default function AdminDashboard() {
                   </div>
 
                   {/* No Results Message */}
-                  {membershipSearchTerm && mockAccounts.filter(account => {
+                  {membershipSearchTerm && memberAccounts.filter(account => {
                     const searchTerm = membershipSearchTerm.toLowerCase();
                     return (
-                      account.name.toLowerCase().includes(searchTerm) ||
+                      account.full_name.toLowerCase().includes(searchTerm) ||
                       account.email.toLowerCase().includes(searchTerm) ||
-                      account.id.toLowerCase().includes(searchTerm) ||
-                      account.membershipType.toLowerCase().includes(searchTerm) ||
-                      account.status.toLowerCase().includes(searchTerm)
+                      account.member_id.toLowerCase().includes(searchTerm) ||
+                      (account.company_name && account.company_name.toLowerCase().includes(searchTerm)) ||
+                      (account.job_title && account.job_title.toLowerCase().includes(searchTerm))
                     );
                   }).length === 0 && (
                     <div className={`text-center py-12 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
@@ -1987,6 +3304,15 @@ export default function AdminDashboard() {
                       </button>
                     </div>
                   )}
+                  
+                  {/* No Approved Members Message */}
+                  {!membershipSearchTerm && memberAccounts.length === 0 && (
+                    <div className={`text-center py-12 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                      <Users className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-white/20' : 'text-gray-300'}`} />
+                      <p className="text-lg font-medium mb-2">No approved members yet</p>
+                      <p className="text-sm">Members will appear here once they are approved in the Membership Approvals section.</p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1999,106 +3325,326 @@ export default function AdminDashboard() {
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
                       <div>
                         <h2 className={`text-xl font-bold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
-                          <FileText className="w-5 h-5" />
-                          Membership Verification Documents
+                          <UserPlus className="w-5 h-5" />
+                          Membership Applications
                         </h2>
                         <p className={`text-sm mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
-                          Review and manage uploaded membership proofs
+                          Review pending applications and approve or reject membership requests
                         </p>
                       </div>
                       
-                      {/* Search Input */}
-                      <div className="relative w-full sm:w-80">
-                        <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`} />
-                        <input
-                          type="text"
-                          placeholder="Search by member name, ID, or document type..."
-                          value={proofsSearchTerm}
-                          onChange={(e) => setProofsSearchTerm(e.target.value)}
-                          className={`w-full pl-10 pr-4 py-2.5 rounded-xl text-sm transition-all duration-300 focus:outline-none focus:ring-2 ${isDarkMode 
-                            ? 'bg-white/5 border border-white/10 text-white placeholder:text-white/40 focus:bg-white/10 focus:border-white/20 focus:ring-violet-500/20' 
-                            : 'bg-gray-50 border border-gray-200 text-gray-900 placeholder:text-gray-500 focus:bg-white focus:border-violet-300 focus:ring-violet-500/20'}`}
-                        />
-                        {proofsSearchTerm && (
+                      <div className="flex flex-col sm:flex-row items-center gap-3">
+                        {/* Search Input */}
+                        <div className="relative w-full sm:w-80">
+                          <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`} />
+                          <input
+                            type="text"
+                            placeholder="Search by name, email, or skills..."
+                            value={proofsSearchTerm}
+                            onChange={(e) => setProofsSearchTerm(e.target.value)}
+                            className={`w-full pl-10 pr-4 py-2.5 rounded-xl text-sm transition-all duration-300 focus:outline-none focus:ring-2 ${isDarkMode 
+                              ? 'bg-white/5 border border-white/10 text-white placeholder:text-white/40 focus:bg-white/10 focus:border-white/20 focus:ring-violet-500/20' 
+                              : 'bg-gray-50 border border-gray-200 text-gray-900 placeholder:text-gray-500 focus:bg-white focus:border-violet-300 focus:ring-violet-500/20'}`}
+                          />
+                          {proofsSearchTerm && (
+                            <button
+                              onClick={() => setProofsSearchTerm('')}
+                              className={`absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10 text-white/40 hover:text-white/70' : 'hover:bg-gray-100 text-gray-400 hover:text-gray-600'}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                        {/* Report Button */}
+                        <div className="relative">
                           <button
-                            onClick={() => setProofsSearchTerm('')}
-                            className={`absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10 text-white/40 hover:text-white/70' : 'hover:bg-gray-100 text-gray-400 hover:text-gray-600'}`}
+                            onClick={() => setReportDropdownOpen(reportDropdownOpen === 'approvals' ? null : 'approvals')}
+                            className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600 shadow-lg shadow-violet-500/30' : 'bg-violet-600 text-white hover:bg-violet-700'}`}
                           >
-                            <X className="w-3 h-3" />
+                            <FileText className="w-4 h-4" />
+                            Report
+                            <ChevronDown className={`w-4 h-4 transition-transform ${reportDropdownOpen === 'approvals' ? 'rotate-180' : ''}`} />
                           </button>
-                        )}
+                          {reportDropdownOpen === 'approvals' && (
+                            <div className={`absolute right-0 mt-2 w-48 rounded-xl border shadow-xl z-50 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+                              {[
+                                { label: 'Today Report', value: 'today' },
+                                { label: 'Weekly Report', value: 'weekly' },
+                                { label: 'Monthly Report', value: 'monthly' },
+                                { label: 'Yearly Report', value: 'yearly' },
+                                { label: 'Custom Range', value: 'custom' },
+                              ].map((option) => (
+                                <button
+                                  key={option.value}
+                                  onClick={() => {
+                                    setReportType('approvals');
+                                    setReportPeriod(option.value as any);
+                                    setShowReportModal(true);
+                                    setReportDropdownOpen(null);
+                                  }}
+                                  className={`w-full px-4 py-3 text-left text-sm transition-colors first:rounded-t-xl last:rounded-b-xl ${isDarkMode ? 'hover:bg-white/5 text-white/70 hover:text-white' : 'hover:bg-gray-50 text-gray-700 hover:text-gray-900'}`}
+                                >
+                                  {option.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                     
-                    {/* Search Results Info */}
-                    {proofsSearchTerm && (
-                      <div className={`text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
-                        Found {mockProofs.filter(proof => 
-                          proof.memberName.toLowerCase().includes(proofsSearchTerm.toLowerCase()) ||
-                          proof.memberId.toLowerCase().includes(proofsSearchTerm.toLowerCase()) ||
-                          proof.documentType.toLowerCase().includes(proofsSearchTerm.toLowerCase()) ||
-                          proof.status.toLowerCase().includes(proofsSearchTerm.toLowerCase())
-                        ).length} document(s) matching "{proofsSearchTerm}"
+                    {/* Stats Bar */}
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-amber-500/10 border border-amber-500/20' : 'bg-amber-50 border border-amber-200'}`}>
+                        <div className="flex items-center gap-3">
+                          <Clock className={`w-5 h-5 ${isDarkMode ? 'text-amber-400' : 'text-amber-600'}`} />
+                          <div>
+                            <p className={`text-xs ${isDarkMode ? 'text-amber-400/70' : 'text-amber-600/70'}`}>Pending</p>
+                            <p className={`text-lg font-bold ${isDarkMode ? 'text-amber-400' : 'text-amber-700'}`}>
+                              {pendingApplications.filter(app => app.status === 'pending').length + pendingUsers.length}
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                    )}
+                      <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-emerald-50 border border-emerald-200'}`}>
+                        <div className="flex items-center gap-3">
+                          <CheckCircle2 className={`w-5 h-5 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                          <div>
+                            <p className={`text-xs ${isDarkMode ? 'text-emerald-400/70' : 'text-emerald-600/70'}`}>Approved</p>
+                            <p className={`text-lg font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                              {pendingApplications.filter(app => app.status === 'approved').length}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                      <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-red-500/10 border border-red-500/20' : 'bg-red-50 border border-red-200'}`}>
+                        <div className="flex items-center gap-3">
+                          <XCircle className={`w-5 h-5 ${isDarkMode ? 'text-red-400' : 'text-red-600'}`} />
+                          <div>
+                            <p className={`text-xs ${isDarkMode ? 'text-red-400/70' : 'text-red-600/70'}`}>Rejected</p>
+                            <p className={`text-lg font-bold ${isDarkMode ? 'text-red-400' : 'text-red-700'}`}>
+                              {pendingApplications.filter(app => app.status === 'rejected').length}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="p-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {mockProofs
-                        .filter(proof => {
-                          if (!proofsSearchTerm) return true;
-                          const searchTerm = proofsSearchTerm.toLowerCase();
-                          return (
-                            proof.memberName.toLowerCase().includes(searchTerm) ||
-                            proof.memberId.toLowerCase().includes(searchTerm) ||
-                            proof.documentType.toLowerCase().includes(searchTerm) ||
-                            proof.status.toLowerCase().includes(searchTerm)
-                          );
-                        })
-                        .map((proof, index) => (
-                      <div 
-                        key={proof.id}
-                        className={`group relative rounded-xl border overflow-hidden transition-all duration-300 hover:scale-[1.02] hover:-translate-y-1 cursor-pointer ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15 hover:shadow-xl hover:shadow-white/5' : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-lg'}`}
-                        style={{ animationDelay: `${index * 50}ms` }}
-                        onClick={() => setSelectedProof(proof)}
-                      >
-                        {/* Document preview */}
-                        <div className={`aspect-[4/3] flex items-center justify-center ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'} relative overflow-hidden`}>
-                          <FileText className={`w-16 h-16 ${isDarkMode ? 'text-white/20' : 'text-gray-300'}`} />
-                          
-                          {/* Hover overlay */}
-                          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center gap-2">
-                            <button className="p-2 rounded-lg bg-white/10 backdrop-blur-sm hover:bg-white/20 transition-colors">
-                              <Eye className="w-5 h-5 text-white" />
-                            </button>
-                            <button className="p-2 rounded-lg bg-white/10 backdrop-blur-sm hover:bg-white/20 transition-colors">
-                              <Download className="w-5 h-5 text-white" />
-                            </button>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      {/* Pending User Accounts */}
+                      {pendingUsers.map((user, index) => (
+                        <div 
+                          key={`user-${user.id}`}
+                          className={`group relative rounded-xl border overflow-hidden transition-all duration-300 hover:scale-[1.01] cursor-pointer ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15 hover:shadow-xl hover:shadow-white/5' : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-lg'}`}
+                          style={{ animationDelay: `${index * 50}ms` }}
+                        >
+                          {/* Header with Profile Photo */}
+                          <div className={`p-5 border-b ${isDarkMode ? 'border-white/[0.06] bg-gradient-to-br from-blue-500/10 to-cyan-500/10' : 'border-gray-200 bg-gradient-to-br from-blue-50 to-cyan-50'}`}>
+                            <div className="flex items-start gap-4">
+                              <div className={`w-16 h-16 rounded-xl flex items-center justify-center text-2xl font-bold overflow-hidden ${isDarkMode ? 'bg-gradient-to-br from-blue-500 to-cyan-500' : 'bg-gradient-to-br from-blue-600 to-cyan-600'} text-white shadow-lg`}>
+                                <User className="w-8 h-8" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h3 className={`text-lg font-bold mb-1 truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{user.name}</h3>
+                                <p className={`text-sm mb-1 truncate ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>{user.email}</p>
+                                <p className={`text-xs truncate ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Account Registration</p>
+                              </div>
+                              <span className={`px-3 py-1 rounded-lg text-xs font-medium border whitespace-nowrap ${isDarkMode ? 'bg-blue-500/20 border-blue-500/30 text-blue-300' : 'bg-blue-100 border-blue-300 text-blue-700'}`}>
+                                <Clock className="w-3 h-3 inline mr-1" />
+                                Pending
+                              </span>
+                            </div>
                           </div>
 
-                          {/* Status badge */}
-                          <span className={`absolute top-3 right-3 px-2 py-1 rounded-lg text-xs font-medium border ${getStatusColor(proof.status)}`}>
-                            {proof.status === 'verified' && <CheckCircle2 className="w-3 h-3 inline mr-1" />}
-                            {proof.status === 'pending' && <Clock className="w-3 h-3 inline mr-1" />}
-                            {proof.status.charAt(0).toUpperCase() + proof.status.slice(1)}
-                          </span>
+                          {/* Details */}
+                          <div className="p-5 space-y-4">
+                            {/* Contact Info */}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                                <Phone className={`w-4 h-4 mb-1 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                                <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Phone</p>
+                                <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{user.phone || 'N/A'}</p>
+                              </div>
+                              <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                                <Calendar className={`w-4 h-4 mb-1 ${isDarkMode ? 'text-cyan-400' : 'text-cyan-600'}`} />
+                                <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Registered</p>
+                                <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{new Date(user.created_at).toLocaleDateString()}</p>
+                              </div>
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex gap-2 pt-3 border-t border-white/5">
+                              <button 
+                                onClick={() => setSelectedPendingUser(user)}
+                                className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 ${isDarkMode ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'}`}
+                              >
+                                <Eye className="w-4 h-4" />
+                                View Details
+                              </button>
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  authAPI.approveUser(user.id).then(() => {
+                                    console.log('✅ User approved:', user.id);
+                                    toast.success(`✅ ${user.name} approved successfully!`);
+                                    
+                                    // Remove from pending list
+                                    setPendingUsers(pendingUsers.filter(u => u.id !== user.id));
+                                    
+                                    // Refresh members list to show newly approved user
+                                    console.log('🔄 Refreshing members list...');
+                                    membersAPI.getAll()
+                                      .then(res => {
+                                        console.log('📋 Members API Response:');
+                                        console.log('  Status:', res.status);
+                                        console.log('  Data count:', res.data?.data?.length);
+                                        console.log('  Full response:', res.data?.data);
+                                        
+                                        if (res.data?.data && Array.isArray(res.data.data)) {
+                                          console.log(`✅ Members list refreshed with ${res.data.data.length} members`);
+                                          setMemberAccounts(res.data.data);
+                                          toast.success(`✅ Members list updated! ${res.data.data.length} members found.`);
+                                        } else {
+                                          console.warn('⚠️ Response data is not in expected format:', res.data);
+                                          toast.warning('Members list may not have updated');
+                                        }
+                                      })
+                                      .catch(err => {
+                                        console.error('❌ Failed to refresh members:', err);
+                                        toast.error('Failed to refresh members list');
+                                      });
+                                  }).catch(err => {
+                                    console.error('❌ Approval error:', err);
+                                    toast.error('Failed to approve user');
+                                  });
+                                }}
+                                className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 ${isDarkMode ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30' : 'bg-green-100 text-green-700 hover:bg-green-200'}`}
+                              >
+                                <Check className="w-4 h-4" />
+                                Approve & Add to Members
+                              </button>
+                              <button 
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  authAPI.rejectUser(user.id).then(() => {
+                                    setPendingUsers(pendingUsers.filter(u => u.id !== user.id));
+                                  }).catch(err => console.error('Rejection error:', err));
+                                }}
+                                className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 ${isDarkMode ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30' : 'bg-red-100 text-red-700 hover:bg-red-200'}`}
+                              >
+                                <XCircle className="w-4 h-4" />
+                                Reject
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Pending Applications */}
+                      {pendingApplications
+                        .filter(app => {
+                          if (!proofsSearchTerm) return app.status === 'pending';
+                          const searchTerm = proofsSearchTerm.toLowerCase();
+                          return app.status === 'pending' && (
+                            app.fullName.toLowerCase().includes(searchTerm) ||
+                            app.email.toLowerCase().includes(searchTerm) ||
+                            app.jobTitle.toLowerCase().includes(searchTerm) ||
+                            app.companyName.toLowerCase().includes(searchTerm) ||
+                            app.skillsets.some(skill => skill.toLowerCase().includes(searchTerm))
+                          );
+                        })
+                        .map((app, index) => (
+                      <div 
+                        key={`app-${app.id}`}
+                        className={`group relative rounded-xl border overflow-hidden transition-all duration-300 hover:scale-[1.01] cursor-pointer ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15 hover:shadow-xl hover:shadow-white/5' : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-lg'}`}
+                        style={{ animationDelay: `${(pendingUsers.length + index) * 50}ms` }}
+                        onClick={() => setSelectedApplication(app)}
+                      >
+                        {/* Header with Profile Photo */}
+                        <div className={`p-5 border-b ${isDarkMode ? 'border-white/[0.06] bg-gradient-to-br from-violet-500/10 to-cyan-500/10' : 'border-gray-200 bg-gradient-to-br from-violet-50 to-cyan-50'}`}>
+                          <div className="flex items-start gap-4">
+                            <div className={`w-16 h-16 rounded-xl flex items-center justify-center text-2xl font-bold overflow-hidden ${isDarkMode ? 'bg-gradient-to-br from-violet-500 to-cyan-500' : 'bg-gradient-to-br from-violet-600 to-cyan-600'} text-white shadow-lg`}>
+                              <User className="w-8 h-8" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h3 className={`text-lg font-bold mb-1 truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{app.fullName}</h3>
+                              <p className={`text-sm mb-1 truncate ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>{app.jobTitle}</p>
+                              <p className={`text-xs truncate ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{app.companyName}</p>
+                            </div>
+                            <span className={`px-3 py-1 rounded-lg text-xs font-medium border ${getStatusColor(app.status)}`}>
+                              <Clock className="w-3 h-3 inline mr-1" />
+                              Pending
+                            </span>
+                          </div>
                         </div>
 
-                        {/* Document info */}
-                        <div className="p-4">
-                          <h3 className={`text-sm font-semibold mb-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{proof.memberName}</h3>
-                          <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'} mb-2`}>{proof.memberId}</p>
-                          
-                          <div className={`pt-3 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-100'} space-y-1.5`}>
-                            <div className="flex items-center justify-between">
-                              <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Type:</span>
-                              <span className={`text-xs font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{proof.documentType}</span>
+                        {/* Details */}
+                        <div className="p-5 space-y-4">
+                          {/* Quick Info */}
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                              <MapPin className={`w-4 h-4 mb-1 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`} />
+                              <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Location</p>
+                              <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{app.emirate}</p>
                             </div>
-                            <div className="flex items-center justify-between">
-                              <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Uploaded:</span>
-                              <span className={`text-xs font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(proof.uploadDate)}</span>
+                            <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                              <Briefcase className={`w-4 h-4 mb-1 ${isDarkMode ? 'text-cyan-400' : 'text-cyan-600'}`} />
+                              <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Experience</p>
+                              <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{app.totalIndustryExperience} years</p>
                             </div>
+                          </div>
+
+                          {/* Skills Preview */}
+                          <div>
+                            <p className={`text-xs font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>
+                              <Award className="w-3 h-3 inline mr-1" />
+                              Skills ({app.skillsets.length})
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {app.skillsets.slice(0, 3).map((skill, idx) => (
+                                <span key={idx} className={`px-2 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-violet-500/10 text-violet-400 border border-violet-500/20' : 'bg-violet-50 text-violet-700 border border-violet-200'}`}>
+                                  {skill}
+                                </span>
+                              ))}
+                              {app.skillsets.length > 3 && (
+                                <span className={`px-2 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-white/5 text-white/50' : 'bg-gray-100 text-gray-600'}`}>
+                                  +{app.skillsets.length - 3} more
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Portfolio Link */}
+                          {app.portfolioLink && (
+                            <div className={`p-3 rounded-lg flex items-center gap-2 ${isDarkMode ? 'bg-gradient-to-r from-violet-500/10 to-transparent border border-violet-500/20' : 'bg-gradient-to-r from-violet-50 to-transparent border border-violet-200'}`}>
+                              <LinkIcon className={`w-4 h-4 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`} />
+                              <span className={`text-xs font-medium flex-1 truncate ${isDarkMode ? 'text-violet-400' : 'text-violet-700'}`}>Portfolio Available</span>
+                              <ExternalLink className={`w-3 h-3 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`} />
+                            </div>
+                          )}
+
+                          {/* Volunteering Interest */}
+                          {app.interestedInVolunteering === 'Yes' && (
+                            <div className={`p-3 rounded-lg flex items-center gap-2 ${isDarkMode ? 'bg-gradient-to-r from-emerald-500/10 to-transparent border border-emerald-500/20' : 'bg-gradient-to-r from-emerald-50 to-transparent border border-emerald-200'}`}>
+                              <Heart className={`w-4 h-4 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                              <span className={`text-xs font-medium ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>Interested in Volunteering ({app.volunteeringAreas.length} areas)</span>
+                            </div>
+                          )}
+
+                          {/* Action Buttons */}
+                          <div className="flex gap-2 pt-3 border-t border-white/5">
+                            <button 
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedApplication(app);
+                              }}
+                              className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}
+                            >
+                              <Eye className="w-4 h-4" />
+                              View Full Details
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -2106,35 +3652,202 @@ export default function AdminDashboard() {
                     </div>
                     
                     {/* No Results Message */}
-                    {proofsSearchTerm && mockProofs.filter(proof => {
-                      const searchTerm = proofsSearchTerm.toLowerCase();
-                      return (
-                        proof.memberName.toLowerCase().includes(searchTerm) ||
-                        proof.memberId.toLowerCase().includes(searchTerm) ||
-                        proof.documentType.toLowerCase().includes(searchTerm) ||
-                        proof.status.toLowerCase().includes(searchTerm)
-                      );
-                    }).length === 0 && (
+                    {pendingApplications.filter(app => app.status === 'pending').length === 0 && pendingUsers.length === 0 && (
                       <div className={`text-center py-12 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
-                        <FileText className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-white/20' : 'text-gray-300'}`} />
-                        <p className="text-lg font-medium mb-2">No documents found</p>
-                        <p className="text-sm">Try adjusting your search terms or check the spelling.</p>
-                        <button
-                          onClick={() => setProofsSearchTerm('')}
-                          className={`mt-4 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}
-                        >
-                          Clear Search
-                        </button>
+                        <UserPlus className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-white/20' : 'text-gray-300'}`} />
+                        <p className="text-lg font-medium mb-2">No pending approvals</p>
+                        <p className="text-sm">All applications and user registrations have been reviewed.</p>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      </main>
-      </div> {/* End of Main Content Wrapper */}
+
+            {/* Settings Section - Board Members */}
+            {activeSection === 'settings' && (
+              <div className={`p-8 rounded-2xl border ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+                {/* Header */}
+                <div className="mb-8">
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-blue-500/10' : 'bg-blue-50'}`}>
+                      <Settings className={`w-6 h-6 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                    </div>
+                    <h2 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                      Board Members
+                    </h2>
+                  </div>
+                  <p className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                    Manage board members and their access levels. Superadmins can edit and view, while Admins can only view.
+                  </p>
+                </div>
+
+                {/* Stats Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                  <div className={`p-6 rounded-xl border ${isDarkMode ? 'bg-gradient-to-br from-blue-500/10 to-transparent border-blue-500/20' : 'bg-gradient-to-br from-blue-50 to-white border-blue-200'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <Users className={`w-5 h-5 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                      <span className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{boardMembers.length}</span>
+                    </div>
+                    <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Total Members</h3>
+                  </div>
+
+                  <div className={`p-6 rounded-xl border ${isDarkMode ? 'bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-500/20' : 'bg-gradient-to-br from-emerald-50 to-white border-emerald-200'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <Shield className={`w-5 h-5 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                      <span className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{boardMembers.filter(m => m.role === 'superadmin').length}</span>
+                    </div>
+                    <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Superadmins</h3>
+                  </div>
+
+                  <div className={`p-6 rounded-xl border ${isDarkMode ? 'bg-gradient-to-br from-purple-500/10 to-transparent border-purple-500/20' : 'bg-gradient-to-br from-purple-50 to-white border-purple-200'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <User className={`w-5 h-5 ${isDarkMode ? 'text-purple-400' : 'text-purple-600'}`} />
+                      <span className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{boardMembers.filter(m => m.role === 'admin').length}</span>
+                    </div>
+                    <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Admins</h3>
+                  </div>
+                </div>
+
+                {/* Board Members Section */}
+                <div>
+                  {/* Search and Add Button */}
+                  <div className="flex items-center gap-4 mb-6">
+                      <div className="flex-1 relative">
+                        <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`} />
+                        <input
+                          type="text"
+                          placeholder="Search by name or email..."
+                          value={rbacSearchTerm}
+                          onChange={(e) => setRbacSearchTerm(e.target.value)}
+                          className={`w-full pl-10 pr-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-blue-500' : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-blue-500'}`}
+                        />
+                      </div>
+                      <button
+                        onClick={() => setShowAddBoardMemberModal(true)}
+                        className={`px-4 py-2.5 rounded-lg font-medium text-sm transition-all duration-300 flex items-center gap-2 ${isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600 shadow-lg shadow-blue-500/20' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg'}`}
+                      >
+                        <UserPlus className="w-4 h-4" />
+                        Add Board Member
+                      </button>
+                    </div>
+
+                    {/* Board Members List */}
+                    <div className="space-y-4">
+                      {boardMembers
+                        .filter(member => 
+                          member.name.toLowerCase().includes(rbacSearchTerm.toLowerCase()) ||
+                          member.email.toLowerCase().includes(rbacSearchTerm.toLowerCase())
+                        )
+                        .map((member) => {
+                          
+                          return (
+                            <div key={member.id} className={`p-6 rounded-xl border transition-all duration-300 ${isDarkMode ? 'bg-white/[0.02] border-white/10 hover:border-white/20' : 'bg-white border-gray-200 hover:border-gray-300'}`}>
+                              <div className="flex items-start justify-between">
+                                <div className="flex items-start gap-4 flex-1">
+                                  {/* Avatar */}
+                                  <div className={`w-12 h-12 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-gradient-to-br from-blue-500/20 to-purple-500/20 border border-blue-500/30' : 'bg-gradient-to-br from-blue-100 to-purple-100 border border-blue-300'}`}>
+                                    <User className={`w-6 h-6 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                                  </div>
+
+                                  {/* Info */}
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <h3 className={`text-base font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{member.name}</h3>
+                                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${member.status === 'active' ? (isDarkMode ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') : (isDarkMode ? 'bg-red-500/10 text-red-400 border border-red-500/20' : 'bg-red-50 text-red-700 border border-red-200')}`}>
+                                        {member.status}
+                                      </span>
+                                    </div>
+                                    <p className={`text-sm mb-3 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{member.email}</p>
+
+                                    {/* Role Badge */}
+                                    <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg mb-3 ${member.role === 'superadmin' ? (isDarkMode ? 'bg-purple-500/10 border border-purple-500/20' : 'bg-purple-50 border border-purple-200') : (isDarkMode ? 'bg-blue-500/10 border border-blue-500/20' : 'bg-blue-50 border border-blue-200')}`}>
+                                      <Shield className={`w-4 h-4 ${member.role === 'superadmin' ? (isDarkMode ? 'text-purple-400' : 'text-purple-600') : (isDarkMode ? 'text-blue-400' : 'text-blue-600')}`} />
+                                      <span className={`text-sm font-medium capitalize ${member.role === 'superadmin' ? (isDarkMode ? 'text-purple-400' : 'text-purple-700') : (isDarkMode ? 'text-blue-400' : 'text-blue-700')}`}>{member.role}</span>
+                                    </div>
+
+                                    {/* Permissions Info */}
+                                    <div className="flex flex-wrap gap-2 mb-3">
+                                      {member.role === 'superadmin' ? (
+                                        <>
+                                          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-100 text-gray-700'}`}>
+                                            <Edit className="w-3 h-3" />
+                                            <span>Can Edit</span>
+                                          </div>
+                                          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-100 text-gray-700'}`}>
+                                            <Eye className="w-3 h-3" />
+                                            <span>Can View</span>
+                                          </div>
+                                        </>
+                                      ) : (
+                                        <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-100 text-gray-700'}`}>
+                                          <Eye className="w-3 h-3" />
+                                          <span>View Only</span>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    {/* Meta Info */}
+                                    <div className={`flex items-center gap-4 text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>
+                                      <span>Assigned: {member.assignedDate}</span>
+                                      {member.lastLogin && <span>Last login: {member.lastLogin}</span>}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Actions - Only visible for superadmins */}
+                                {member.role === 'superadmin' && (
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      onClick={() => {
+                                        setSelectedBoardMember(member);
+                                        setShowEditBoardMemberModal(true);
+                                      }}
+                                      className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10 text-white/70 hover:text-white' : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'}`}
+                                      title="Edit member"
+                                    >
+                                      <Edit className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      onClick={() => handleToggleMemberStatus(member.id)}
+                                      className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10 text-white/70 hover:text-white' : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'}`}
+                                      title={member.status === 'active' ? 'Deactivate' : 'Activate'}
+                                    >
+                                      {member.status === 'active' ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+                                    </button>
+                                    <button
+                                      onClick={() => handleRemoveBoardMember(member.id)}
+                                      className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-red-500/20 text-red-400' : 'hover:bg-red-50 text-red-600'}`}
+                                      title="Remove member"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+
+                    {/* No Results */}
+                    {boardMembers.filter(member => 
+                      member.name.toLowerCase().includes(rbacSearchTerm.toLowerCase()) ||
+                      member.email.toLowerCase().includes(rbacSearchTerm.toLowerCase())
+                    ).length === 0 && (
+                      <div className={`text-center py-12 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                        <Users className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-white/20' : 'text-gray-300'}`} />
+                        <p className="text-lg font-medium mb-2">No board members found</p>
+                        <p className="text-sm">Try adjusting your search or add a new board member.</p>
+                      </div>
+                    )}
+                </div>
+              </div>
+            )}
+            </div>
+            </div>
+          )}
+        </main>
 
       {/* Document Viewer Modal */}
       {selectedProof && (
@@ -2190,6 +3903,498 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* Pending User Details Modal */}
+      {selectedPendingUser && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 overflow-y-auto">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setSelectedPendingUser(null)}></div>
+          <div className={`relative w-full max-w-5xl rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 my-8 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+            {/* Modal header with gradient */}
+            <div className={`p-6 border-b relative overflow-hidden ${isDarkMode ? 'border-white/10 bg-gradient-to-br from-blue-500/20 to-cyan-500/20' : 'border-gray-200 bg-gradient-to-br from-blue-100 to-cyan-100'}`}>
+              <div className="relative z-10 flex items-start justify-between">
+                <div className="flex items-start gap-4">
+                  <div className={`w-20 h-20 rounded-xl flex items-center justify-center text-3xl font-bold overflow-hidden ${isDarkMode ? 'bg-gradient-to-br from-blue-500 to-cyan-500' : 'bg-gradient-to-br from-blue-600 to-cyan-600'} text-white shadow-lg`}>
+                    <User className="w-10 h-10" />
+                  </div>
+                  <div>
+                    <h3 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.full_name || selectedPendingUser.name}</h3>
+                    <p className={`text-base mt-1 ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>{selectedPendingUser.membership_applications?.[0]?.job_title || 'N/A'}</p>
+                    <p className={`text-sm mt-0.5 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{selectedPendingUser.membership_applications?.[0]?.company_name || 'N/A'}</p>
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className={`px-3 py-1 rounded-lg text-xs font-medium border ${isDarkMode ? 'bg-blue-500/20 border-blue-500/30 text-blue-300' : 'bg-blue-100 border-blue-300 text-blue-700'}`}>
+                        <Clock className="w-3 h-3 inline mr-1" />
+                        Pending Approval
+                      </span>
+                      <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                        Joined {formatDate(selectedPendingUser.created_at)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedPendingUser(null)}
+                  className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10' : 'hover:bg-gray-100'}`}
+                >
+                  <X className={`w-5 h-5 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`} />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal body - scrollable content */}
+            <div className={`p-6 max-h-[calc(100vh-300px)] overflow-y-auto ${isDarkMode ? 'bg-[#14161A]' : 'bg-white'}`}>
+              <div className="space-y-6">
+                
+                {/* Personal Information */}
+                <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-gray-50 border-gray-200'}`}>
+                  <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <User className="w-5 h-5" />
+                    Personal Information
+                  </h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Gender</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.gender || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Age Category</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.age_category || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Blood Group</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.blood_group || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>VARA WhatsApp Group</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.vara_whatsapp_group || 'N/A'}</p>
+                    </div>
+                    <div className="col-span-2">
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Email</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.email}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Professional Details */}
+                <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-gray-50 border-gray-200'}`}>
+                  <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <Briefcase className="w-5 h-5" />
+                    Professional Details
+                  </h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Visa Status</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.visa_status || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>UAE Experience</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{(selectedPendingUser.membership_applications?.[0]?.years_in_uae || 0)}y {(selectedPendingUser.membership_applications?.[0]?.months_in_uae || 0)}m</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Industry Experience</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.total_industry_experience || 'N/A'}</p>
+                    </div>
+                    <div className="col-span-2 md:col-span-3">
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Primary Area of Work</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.primary_area_of_work || 'N/A'}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Skills & Portfolio - HIGHLIGHTED */}
+                <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border-blue-500/30' : 'bg-gradient-to-br from-blue-50 to-cyan-50 border-blue-300'}`}>
+                  <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <Award className="w-5 h-5" />
+                    Skills & Portfolio
+                  </h4>
+                  <div className="space-y-4">
+                    <div>
+                      <p className={`text-sm font-medium mb-3 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
+                        Core Skills ({selectedPendingUser.membership_applications?.[0]?.skillsets?.length || 0})
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {(selectedPendingUser.membership_applications?.[0]?.skillsets || []).map((skill, idx) => (
+                          <span key={idx} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${isDarkMode ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' : 'bg-blue-100 text-blue-800 border border-blue-300'}`}>
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    {selectedPendingUser.membership_applications?.[0]?.other_skill && (
+                      <div>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Additional Skills</p>
+                        <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.other_skill}</p>
+                      </div>
+                    )}
+                    {selectedPendingUser.membership_applications?.[0]?.portfolio_link && (
+                      <div className={`p-4 rounded-lg flex items-center justify-between ${isDarkMode ? 'bg-white/5 border border-white/10' : 'bg-white border border-gray-200'}`}>
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-blue-500/20' : 'bg-blue-100'}`}>
+                            <LinkIcon className={`w-5 h-5 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                          </div>
+                          <div>
+                            <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Portfolio</p>
+                            <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'} truncate max-w-md`}>{selectedPendingUser.membership_applications?.[0]?.portfolio_link}</p>
+                          </div>
+                        </div>
+                        <a
+                          href={selectedPendingUser.membership_applications?.[0]?.portfolio_link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${isDarkMode ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          View Portfolio
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Volunteering Interest */}
+                {selectedPendingUser.membership_applications?.[0]?.interested_in_volunteering && (
+                  <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-500/30' : 'bg-gradient-to-br from-emerald-50 to-transparent border-emerald-300'}`}>
+                    <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                      <Heart className="w-5 h-5" />
+                      Volunteering Interest
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {(selectedPendingUser.membership_applications?.[0]?.volunteering_areas || []).map((area, idx) => (
+                        <span key={idx} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${isDarkMode ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-emerald-100 text-emerald-800 border border-emerald-300'}`}>
+                          {area}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Contact & Location */}
+                <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-gray-50 border-gray-200'}`}>
+                  <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <MapPin className="w-5 h-5" />
+                    Contact & Location
+                  </h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Emirate</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.emirate || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Area</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.area_name || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Kerala District</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.kerala_district || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Contact</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{(selectedPendingUser.membership_applications?.[0]?.country_code || '+971')} {selectedPendingUser.membership_applications?.[0]?.contact_number || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>WhatsApp</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{(selectedPendingUser.membership_applications?.[0]?.whatsapp_country_code || '+971')} {selectedPendingUser.membership_applications?.[0]?.whatsapp_number || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Membership Fee</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedPendingUser.membership_applications?.[0]?.proceed_with_membership_fee ? 'Yes' : 'No'}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Message */}
+                {selectedPendingUser.membership_applications?.[0]?.message && (
+                  <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-gray-50 border-gray-200'}`}>
+                    <h4 className={`text-sm font-semibold mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Message from Applicant</h4>
+                    <p className={`text-sm ${isDarkMode ? 'text-white' : 'text-gray-900'} italic`}>"{selectedPendingUser.membership_applications?.[0]?.message}"</p>
+                  </div>
+                )}
+
+              </div>
+            </div>
+
+            {/* Modal footer - Action buttons */}
+            <div className={`p-6 border-t ${isDarkMode ? 'border-white/10 bg-[#14161A]' : 'border-gray-200 bg-white'} flex items-center justify-between`}>
+              <div className="flex items-center gap-2">
+                <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                  User ID: {selectedPendingUser.id}
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <button 
+                  onClick={() => {
+                    authAPI.rejectUser(selectedPendingUser.id).then(() => {
+                      setPendingUsers(pendingUsers.filter(u => u.id !== selectedPendingUser.id));
+                      setSelectedPendingUser(null);
+                    }).catch(err => console.error('Rejection error:', err));
+                  }}
+                  className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-300 flex items-center gap-2 ${isDarkMode ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30' : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'}`}
+                >
+                  <ThumbsDown className="w-4 h-4" />
+                  Reject Application
+                </button>
+                <button 
+                  onClick={() => {
+                    authAPI.approveUser(selectedPendingUser.id).then(() => {
+                      console.log('✅ User approved from modal:', selectedPendingUser.id);
+                      setPendingUsers(pendingUsers.filter(u => u.id !== selectedPendingUser.id));
+                      setSelectedPendingUser(null);
+                      // Refresh members list to show newly approved user
+                      membersAPI.getAll().then(res => {
+                        console.log('📋 Members list refreshed from modal:', res.data?.data);
+                        if (res.data?.data) {
+                          console.log('Total members after refresh:', res.data.data.length);
+                          setMemberAccounts(res.data.data);
+                        }
+                      }).catch(err => console.error('❌ Failed to refresh members:', err));
+                    }).catch(err => console.error('❌ Approval error:', err));
+                  }}
+                  className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-300 flex items-center gap-2 ${isDarkMode ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:from-emerald-600 hover:to-emerald-700' : 'bg-gradient-to-r from-emerald-600 to-emerald-700 text-white hover:from-emerald-700 hover:to-emerald-800'} shadow-lg shadow-emerald-500/30`}
+                >
+                  <ThumbsUp className="w-4 h-4" />
+                  Approve & Add to Members
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Application Details Modal */}
+      {selectedApplication && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 overflow-y-auto">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setSelectedApplication(null)}></div>
+          <div className={`relative w-full max-w-5xl rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 my-8 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+            {/* Modal header with gradient */}
+            <div className={`p-6 border-b relative overflow-hidden ${isDarkMode ? 'border-white/10 bg-gradient-to-br from-violet-500/20 to-cyan-500/20' : 'border-gray-200 bg-gradient-to-br from-violet-100 to-cyan-100'}`}>
+              <div className="relative z-10 flex items-start justify-between">
+                <div className="flex items-start gap-4">
+                  <div className={`w-20 h-20 rounded-xl flex items-center justify-center text-3xl font-bold overflow-hidden ${isDarkMode ? 'bg-gradient-to-br from-violet-500 to-cyan-500' : 'bg-gradient-to-br from-violet-600 to-cyan-600'} text-white shadow-lg`}>
+                    <User className="w-10 h-10" />
+                  </div>
+                  <div>
+                    <h3 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.fullName}</h3>
+                    <p className={`text-base mt-1 ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>{selectedApplication.jobTitle}</p>
+                    <p className={`text-sm mt-0.5 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{selectedApplication.companyName}</p>
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className={`px-2 py-1 rounded-lg text-xs font-medium border ${getStatusColor(selectedApplication.status)}`}>
+                        {selectedApplication.status.charAt(0).toUpperCase() + selectedApplication.status.slice(1)}
+                      </span>
+                      <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                        Applied {formatDate(selectedApplication.applicationDate)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedApplication(null)}
+                  className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10' : 'hover:bg-gray-100'}`}
+                >
+                  <X className={`w-5 h-5 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`} />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal body - scrollable content */}
+            <div className={`p-6 max-h-[calc(100vh-300px)] overflow-y-auto ${isDarkMode ? 'bg-[#14161A]' : 'bg-white'}`}>
+              <div className="space-y-6">
+                
+                {/* Personal Information */}
+                <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-gray-50 border-gray-200'}`}>
+                  <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <User className="w-5 h-5" />
+                    Personal Information
+                  </h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Gender</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.gender}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Age Category</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.ageCategory}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Blood Group</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.bloodGroup}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>VARA WhatsApp Group</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.varaWhatsappGroup}</p>
+                    </div>
+                    <div className="col-span-2">
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Email</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.email}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Professional Details */}
+                <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-gray-50 border-gray-200'}`}>
+                  <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <Briefcase className="w-5 h-5" />
+                    Professional Details
+                  </h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Visa Status</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.visaStatus}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>UAE Experience</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.yearsInUAE}y {selectedApplication.monthsInUAE}m</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Industry Experience</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.totalIndustryExperience} years</p>
+                    </div>
+                    <div className="col-span-2 md:col-span-3">
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Primary Area of Work</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.primaryAreaOfWork}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Skills & Portfolio - HIGHLIGHTED */}
+                <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-gradient-to-br from-violet-500/10 to-cyan-500/10 border-violet-500/30' : 'bg-gradient-to-br from-violet-50 to-cyan-50 border-violet-300'}`}>
+                  <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <Award className="w-5 h-5" />
+                    Skills & Portfolio
+                  </h4>
+                  <div className="space-y-4">
+                    <div>
+                      <p className={`text-sm font-medium mb-3 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
+                        Core Skills ({selectedApplication.skillsets.length})
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedApplication.skillsets.map((skill, idx) => (
+                          <span key={idx} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${isDarkMode ? 'bg-violet-500/20 text-violet-300 border border-violet-500/30' : 'bg-violet-100 text-violet-800 border border-violet-300'}`}>
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    {selectedApplication.otherSkill && (
+                      <div>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Additional Skills</p>
+                        <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.otherSkill}</p>
+                      </div>
+                    )}
+                    {selectedApplication.portfolioLink && (
+                      <div className={`p-4 rounded-lg flex items-center justify-between ${isDarkMode ? 'bg-white/5 border border-white/10' : 'bg-white border border-gray-200'}`}>
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-violet-500/20' : 'bg-violet-100'}`}>
+                            <LinkIcon className={`w-5 h-5 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`} />
+                          </div>
+                          <div>
+                            <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Portfolio</p>
+                            <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'} truncate max-w-md`}>{selectedApplication.portfolioLink}</p>
+                          </div>
+                        </div>
+                        <a
+                          href={selectedApplication.portfolioLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${isDarkMode ? 'bg-violet-500/20 text-violet-400 hover:bg-violet-500/30' : 'bg-violet-100 text-violet-700 hover:bg-violet-200'}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          View Portfolio
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Volunteering Interest */}
+                {selectedApplication.interestedInVolunteering === 'Yes' && (
+                  <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-500/30' : 'bg-gradient-to-br from-emerald-50 to-transparent border-emerald-300'}`}>
+                    <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                      <Heart className="w-5 h-5" />
+                      Volunteering Interest
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedApplication.volunteeringAreas.map((area, idx) => (
+                        <span key={idx} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${isDarkMode ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-emerald-100 text-emerald-800 border border-emerald-300'}`}>
+                          {area}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Contact & Location */}
+                <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-gray-50 border-gray-200'}`}>
+                  <h4 className={`text-lg font-bold mb-4 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <MapPin className="w-5 h-5" />
+                    Contact & Location
+                  </h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Emirate</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.emirate}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Area</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.areaName}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Kerala District</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.keralaDistrict}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Contact</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.countryCode} {selectedApplication.contactNumber}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>WhatsApp</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.whatsappCountryCode} {selectedApplication.whatsappNumber}</p>
+                    </div>
+                    <div>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Membership Fee</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedApplication.proceedWithMembershipFee}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Message */}
+                {selectedApplication.message && (
+                  <div className={`rounded-xl border p-5 ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-gray-50 border-gray-200'}`}>
+                    <h4 className={`text-sm font-semibold mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Message from Applicant</h4>
+                    <p className={`text-sm ${isDarkMode ? 'text-white' : 'text-gray-900'} italic`}>"{selectedApplication.message}"</p>
+                  </div>
+                )}
+
+              </div>
+            </div>
+
+            {/* Modal footer - Action buttons */}
+            <div className={`p-6 border-t ${isDarkMode ? 'border-white/10 bg-[#14161A]' : 'border-gray-200 bg-white'} flex items-center justify-between`}>
+              <div className="flex items-center gap-2">
+                <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                  Application ID: {selectedApplication.id}
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <button 
+                  onClick={() => handleRejectApplication(selectedApplication.id)}
+                  className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-300 flex items-center gap-2 ${isDarkMode ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30' : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'}`}
+                >
+                  <ThumbsDown className="w-4 h-4" />
+                  Reject Application
+                </button>
+                <button 
+                  onClick={() => handleApproveApplication(selectedApplication.id)}
+                  className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-300 flex items-center gap-2 ${isDarkMode ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:from-emerald-600 hover:to-emerald-700' : 'bg-gradient-to-r from-emerald-600 to-emerald-700 text-white hover:from-emerald-700 hover:to-emerald-800'} shadow-lg shadow-emerald-500/30`}
+                >
+                  <ThumbsUp className="w-4 h-4" />
+                  Approve & Add to Members
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Add Income Modal */}
       {showAddIncomeModal && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
@@ -2201,14 +4406,44 @@ export default function AdminDashboard() {
                 Add New Income
               </h3>
             </div>
-            <form onSubmit={handleAddIncome} className="p-6 space-y-4">
+            <form onSubmit={handleAddIncome} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Income Category</label>
+                <select 
+                  name="category" 
+                  value={incomeCategory}
+                  onChange={(e) => setIncomeCategory(e.target.value)}
+                  required 
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-emerald-500' : 'bg-white border-gray-200 text-gray-900 focus:border-emerald-500'}`}
+                >
+                  <option value="Membership Fees" className="text-gray-900 bg-white">Membership Fees</option>
+                  <option value="Event Revenue" className="text-gray-900 bg-white">Event Revenue</option>
+                  <option value="Donations" className="text-gray-900 bg-white">Donations</option>
+                  <option value="Sponsorships" className="text-gray-900 bg-white">Sponsorships</option>
+                  <option value="Grants" className="text-gray-900 bg-white">Grants</option>
+                  <option value="Merchandise Sales" className="text-gray-900 bg-white">Merchandise Sales</option>
+                  <option value="Custom" className="text-gray-900 bg-white">Custom Category</option>
+                </select>
+              </div>
+              {incomeCategory === 'Custom' && (
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Custom Category Name</label>
+                  <input 
+                    type="text" 
+                    name="customCategory" 
+                    required 
+                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-emerald-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-emerald-500 placeholder:text-gray-400'}`} 
+                    placeholder="Enter custom category..." 
+                  />
+                </div>
+              )}
               <div>
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Income Source</label>
                 <select name="source" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-emerald-500' : 'bg-white border-gray-200 text-gray-900 focus:border-emerald-500'}`}>
-                  <option value="Membership Fees">Membership Fees</option>
-                  <option value="Event Revenue">Event Revenue</option>
-                  <option value="Donations">Donations</option>
-                  <option value="Other">Other</option>
+                  <option value="Membership Fees" className="text-gray-900 bg-white">Membership Fees</option>
+                  <option value="Event Revenue" className="text-gray-900 bg-white">Event Revenue</option>
+                  <option value="Donations" className="text-gray-900 bg-white">Donations</option>
+                  <option value="Other" className="text-gray-900 bg-white">Other</option>
                 </select>
               </div>
               <div>
@@ -2236,21 +4471,10 @@ export default function AdminDashboard() {
                   <option value="UPI" className="text-gray-900 bg-white">UPI</option>
                   <option value="Bank Transfer" className="text-gray-900 bg-white">Bank Transfer</option>
                   <option value="NEFT" className="text-gray-900 bg-white">NEFT</option>
-                  <option value="Others" className="text-gray-900 bg-white">Others</option>
+                  <option value="Credit Card" className="text-gray-900 bg-white">Credit Card</option>
+                  <option value="Cheque" className="text-gray-900 bg-white">Cheque</option>
                 </select>
               </div>
-              {incomePaymentMode === 'Others' && (
-                <div>
-                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Custom Payment Mode</label>
-                  <input 
-                    type="text" 
-                    name="customPaymentMode" 
-                    required 
-                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-emerald-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-emerald-500 placeholder:text-gray-400'}`} 
-                    placeholder="Enter payment mode..." 
-                  />
-                </div>
-              )}
               <div>
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Status</label>
                 <select name="status" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-emerald-500' : 'bg-white border-gray-200 text-gray-900 focus:border-emerald-500'}`}>
@@ -2282,17 +4506,56 @@ export default function AdminDashboard() {
                 Add New Expense
               </h3>
             </div>
-            <form onSubmit={handleAddExpense} className="p-6 space-y-4">
+            <form onSubmit={handleAddExpense} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
               <div>
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Category</label>
-                <select name="category" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-red-500' : 'bg-white border-gray-200 text-gray-900 focus:border-red-500'}`}>
-                  <option value="Operations">Operations</option>
-                  <option value="Marketing">Marketing</option>
-                  <option value="Events">Events</option>
-                  <option value="Technology">Technology</option>
-                  <option value="Salaries">Salaries</option>
-                  <option value="Misc">Miscellaneous</option>
+                <select 
+                  name="category" 
+                  value={expenseCategory}
+                  onChange={(e) => setExpenseCategory(e.target.value)}
+                  required 
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-red-500' : 'bg-white border-gray-200 text-gray-900 focus:border-red-500'}`}
+                >
+                  <option value="Operations" className="text-gray-900 bg-white">Operations</option>
+                  <option value="Marketing" className="text-gray-900 bg-white">Marketing</option>
+                  <option value="Events" className="text-gray-900 bg-white">Events</option>
+                  <option value="Technology" className="text-gray-900 bg-white">Technology</option>
+                  <option value="Salaries" className="text-gray-900 bg-white">Salaries</option>
+                  <option value="Travel" className="text-gray-900 bg-white">Travel</option>
+                  <option value="Utilities" className="text-gray-900 bg-white">Utilities</option>
+                  <option value="Misc" className="text-gray-900 bg-white">Miscellaneous</option>
+                  <option value="Custom" className="text-gray-900 bg-white">Custom Category</option>
                 </select>
+              </div>
+              {expenseCategory === 'Custom' && (
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Custom Category Name</label>
+                  <input 
+                    type="text" 
+                    name="customCategory" 
+                    required 
+                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-red-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-red-500 placeholder:text-gray-400'}`} 
+                    placeholder="Enter custom category..." 
+                  />
+                </div>
+              )}
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Vendor</label>
+                <input 
+                  type="text" 
+                  name="vendor" 
+                  value={vendorInput}
+                  onChange={(e) => setVendorInput(e.target.value)}
+                  required 
+                  list="vendor-suggestions"
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-red-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-red-500 placeholder:text-gray-400'}`} 
+                  placeholder="Enter or select vendor..." 
+                />
+                <datalist id="vendor-suggestions">
+                  {vendorSuggestions.map((vendor, index) => (
+                    <option key={index} value={vendor} />
+                  ))}
+                </datalist>
               </div>
               <div>
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Description</label>
@@ -2319,21 +4582,10 @@ export default function AdminDashboard() {
                   <option value="UPI" className="text-gray-900 bg-white">UPI</option>
                   <option value="Bank Transfer" className="text-gray-900 bg-white">Bank Transfer</option>
                   <option value="NEFT" className="text-gray-900 bg-white">NEFT</option>
-                  <option value="Others" className="text-gray-900 bg-white">Others</option>
+                  <option value="Credit Card" className="text-gray-900 bg-white">Credit Card</option>
+                  <option value="Cheque" className="text-gray-900 bg-white">Cheque</option>
                 </select>
               </div>
-              {expensePaymentMode === 'Others' && (
-                <div>
-                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Custom Payment Mode</label>
-                  <input 
-                    type="text" 
-                    name="customPaymentMode" 
-                    required 
-                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-red-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-red-500 placeholder:text-gray-400'}`} 
-                    placeholder="Enter payment mode..." 
-                  />
-                </div>
-              )}
               <div>
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Status</label>
                 <select name="status" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-red-500' : 'bg-white border-gray-200 text-gray-900 focus:border-red-500'}`}>
@@ -2362,20 +4614,24 @@ export default function AdminDashboard() {
             <div className={`p-6 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
               <h3 className={`text-lg font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
                 <BarChart3 className="w-5 h-5 text-violet-400" />
-                Add Balance Entry
+                Add Balance Sheet Entry
               </h3>
             </div>
-            <form onSubmit={handleAddBalanceEntry} className="p-6 space-y-4">
+            <form onSubmit={handleAddBalanceEntry} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
               <div>
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Type</label>
                 <select name="type" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-violet-500' : 'bg-white border-gray-200 text-gray-900 focus:border-violet-500'}`}>
-                  <option value="asset">Asset</option>
-                  <option value="liability">Liability</option>
+                  <option value="income" className="text-gray-900 bg-white">Income</option>
+                  <option value="expense" className="text-gray-900 bg-white">Expense</option>
                 </select>
               </div>
               <div>
-                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Label</label>
-                <input type="text" name="label" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-violet-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-violet-500 placeholder:text-gray-400'}`} placeholder="Enter label..." />
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Category</label>
+                <input type="text" name="category" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-violet-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-violet-500 placeholder:text-gray-400'}`} placeholder="e.g., Membership Fees, Operations..." />
+              </div>
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Description</label>
+                <input type="text" name="label" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-violet-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-violet-500 placeholder:text-gray-400'}`} placeholder="Enter description..." />
               </div>
               <div>
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Amount</label>
@@ -2394,21 +4650,10 @@ export default function AdminDashboard() {
                   <option value="UPI" className="text-gray-900 bg-white">UPI</option>
                   <option value="Bank Transfer" className="text-gray-900 bg-white">Bank Transfer</option>
                   <option value="NEFT" className="text-gray-900 bg-white">NEFT</option>
-                  <option value="Others" className="text-gray-900 bg-white">Others</option>
+                  <option value="Credit Card" className="text-gray-900 bg-white">Credit Card</option>
+                  <option value="Cheque" className="text-gray-900 bg-white">Cheque</option>
                 </select>
               </div>
-              {balancePaymentMode === 'Others' && (
-                <div>
-                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Custom Payment Mode</label>
-                  <input 
-                    type="text" 
-                    name="customPaymentMode" 
-                    required 
-                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-violet-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-violet-500 placeholder:text-gray-400'}`} 
-                    placeholder="Enter payment mode..." 
-                  />
-                </div>
-              )}
               <div className="flex gap-3 pt-4">
                 <button type="button" onClick={() => setShowAddBalanceModal(false)} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
                   Cancel
@@ -2425,7 +4670,7 @@ export default function AdminDashboard() {
       {/* Add Event Modal */}
       {showAddEventModal && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setShowAddEventModal(false)}></div>
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => { setShowAddEventModal(false); setEventBannerPreview(null); }}></div>
           <div className={`relative w-full max-w-2xl rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
             <div className={`p-6 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
               <h3 className={`text-lg font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
@@ -2469,6 +4714,30 @@ export default function AdminDashboard() {
                 </select>
               </div>
               <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Event Banner Image</label>
+                <input 
+                  type="file" 
+                  name="bannerImage" 
+                  accept="image/*" 
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setEventBannerPreview(reader.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-violet-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-violet-500 file:text-white file:cursor-pointer hover:file:bg-violet-600' : 'bg-white border-gray-200 text-gray-900 focus:border-violet-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-violet-600 file:text-white file:cursor-pointer hover:file:bg-violet-700'}`} 
+                />
+                {eventBannerPreview && (
+                  <div className="mt-3">
+                    <img src={eventBannerPreview} alt="Banner preview" className="w-full h-40 object-cover rounded-lg" />
+                  </div>
+                )}
+              </div>
+              <div>
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Registration Link</label>
                 <input type="url" name="registrationLink" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-violet-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-violet-500 placeholder:text-gray-400'}`} placeholder="https://..." />
               </div>
@@ -2477,7 +4746,7 @@ export default function AdminDashboard() {
                 <input type="number" name="maxParticipants" min="1" className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-violet-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-violet-500 placeholder:text-gray-400'}`} placeholder="Enter max participants..." />
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="button" onClick={() => setShowAddEventModal(false)} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
+                <button type="button" onClick={() => { setShowAddEventModal(false); setEventBannerPreview(null); }} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
                   Cancel
                 </button>
                 <button type="submit" className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600' : 'bg-violet-600 text-white hover:bg-violet-700'}`}>
@@ -2561,62 +4830,282 @@ export default function AdminDashboard() {
               </button>
             </div>
 
-            {/* Content */}
-            <div className="p-6 space-y-6">
+            {/* Content - Scrollable */}
+            <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
               {/* Profile Section */}
               <div className="flex items-center gap-4">
                 <div className={`w-20 h-20 rounded-xl flex items-center justify-center text-2xl font-bold ${isDarkMode ? 'bg-gradient-to-br from-violet-500/30 to-purple-500/10 ring-1 ring-white/10 text-white' : 'bg-gray-900 text-white'}`}>
-                  {selectedMember.name.split(' ').map(n => n[0]).join('')}
+                  {selectedMember.full_name.split(' ').map(n => n[0]).join('')}
                 </div>
                 <div className="flex-1">
-                  <h4 className={`text-xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.name}</h4>
+                  <h4 className={`text-xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.full_name}</h4>
                   <p className={`text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>{selectedMember.email}</p>
-                  <span className={`inline-block mt-2 px-2.5 py-1 rounded-lg text-xs font-medium border ${getStatusColor(selectedMember.status)}`}>
-                    {selectedMember.status.charAt(0).toUpperCase() + selectedMember.status.slice(1)}
+                  <span className={`inline-block mt-2 px-2.5 py-1 rounded-lg text-xs font-medium border ${isDarkMode ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                    <CheckCircle2 className="w-3 h-3 inline mr-1" />
+                    Approved
                   </span>
                 </div>
               </div>
 
-              {/* Contact Info */}
-              <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'} space-y-3`}>
-                <div className="flex items-center gap-3">
-                  <Phone className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
-                  <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{selectedMember.phone}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Mail className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
-                  <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{selectedMember.email}</span>
+              {/* Personal Information */}
+              <div>
+                <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                  <User className="w-4 h-4" />
+                  Personal Information
+                </h5>
+                <div className="grid grid-cols-2 gap-3">
+                  {selectedMember.gender && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Gender</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.gender}</p>
+                    </div>
+                  )}
+                  {selectedMember.age_category && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Age Category</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.age_category}</p>
+                    </div>
+                  )}
+                  {selectedMember.blood_group && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Blood Group</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.blood_group}</p>
+                    </div>
+                  )}
+                  {selectedMember.vara_whatsapp_group && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>WhatsApp Group</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.vara_whatsapp_group ? 'Yes' : 'No'}</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Membership Info */}
+              {/* Professional Information */}
               <div>
-                <h5 className={`text-sm font-semibold mb-3 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Membership Information</h5>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                  <Briefcase className="w-4 h-4" />
+                  Professional Information
+                </h5>
+                <div className="space-y-3">
+                  {selectedMember.company_name && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Company Name</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.company_name}</p>
+                    </div>
+                  )}
+                  {selectedMember.job_title && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Job Title</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.job_title}</p>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-3">
+                    {selectedMember.visa_status && (
+                      <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Visa Status</p>
+                        <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.visa_status}</p>
+                      </div>
+                    )}
+                    {selectedMember.primary_area_of_work && (
+                      <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Primary Area</p>
+                        <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.primary_area_of_work}</p>
+                      </div>
+                    )}
+                    {(selectedMember.years_in_uae !== undefined || selectedMember.months_in_uae !== undefined) && (
+                      <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>UAE Experience</p>
+                        <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                          {selectedMember.years_in_uae || 0}y {selectedMember.months_in_uae || 0}m
+                        </p>
+                      </div>
+                    )}
+                    {selectedMember.total_industry_experience && (
+                      <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Industry Experience</p>
+                        <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.total_industry_experience}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Skills & Portfolio */}
+              {((selectedMember.skillsets && selectedMember.skillsets.length > 0) || selectedMember.portfolio_link) && (
+                <div>
+                  <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <Award className="w-4 h-4" />
+                    Skills & Portfolio
+                  </h5>
+                  {selectedMember.skillsets && selectedMember.skillsets.length > 0 && (
+                    <div className={`p-3 rounded-lg mb-3 ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-2 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Skillsets</p>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedMember.skillsets.map((skill, idx) => (
+                          <span key={idx} className={`px-2.5 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-violet-500/20 text-violet-400 border border-violet-500/30' : 'bg-violet-100 text-violet-700 border border-violet-200'}`}>
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {selectedMember.other_skill && (
+                    <div className={`p-3 rounded-lg mb-3 ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Other Skills</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.other_skill}</p>
+                    </div>
+                  )}
+                  {selectedMember.portfolio_link && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Portfolio</p>
+                      <a href={selectedMember.portfolio_link} target="_blank" rel="noopener noreferrer" className={`text-sm font-medium hover:underline flex items-center gap-1 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`}>
+                        {selectedMember.portfolio_link}
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Volunteering */}
+              {selectedMember.interested_in_volunteering && selectedMember.volunteering_areas && selectedMember.volunteering_areas.length > 0 && (
+                <div>
+                  <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <Heart className="w-4 h-4" />
+                    Volunteering
+                  </h5>
+                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                    <p className={`text-xs mb-2 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Areas of Interest</p>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedMember.volunteering_areas.map((area, idx) => (
+                        <span key={idx} className={`px-2.5 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-emerald-100 text-emerald-700 border border-emerald-200'}`}>
+                          {area}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Location Details */}
+              <div>
+                <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                  <MapPin className="w-4 h-4" />
+                  Location Details
+                </h5>
+                <div className="grid grid-cols-2 gap-3">
+                  {selectedMember.country && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Country</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.country}</p>
+                    </div>
+                  )}
+                  {selectedMember.emirate && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Emirate</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.emirate}</p>
+                    </div>
+                  )}
+                  {selectedMember.area_name && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Area</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.area_name}</p>
+                    </div>
+                  )}
+                  {selectedMember.kerala_district && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Kerala District</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.kerala_district}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Contact Information */}
+              <div>
+                <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                  <Phone className="w-4 h-4" />
+                  Contact Information
+                </h5>
+                <div className="space-y-3">
+                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                    <div className="flex items-center gap-3 mb-2">
+                      <Mail className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
+                      <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{selectedMember.email}</span>
+                    </div>
+                  </div>
+                  {selectedMember.contact_number && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Phone Number</p>
+                      <div className="flex items-center gap-3">
+                        <Phone className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
+                        <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{selectedMember.country_code} {selectedMember.contact_number}</span>
+                      </div>
+                    </div>
+                  )}
+                  {selectedMember.whatsapp_country_code && selectedMember.whatsapp_number && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>WhatsApp Number</p>
+                      <div className="flex items-center gap-3">
+                        <MessageCircle className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
+                        <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
+                          {selectedMember.whatsapp_country_code} {selectedMember.whatsapp_number}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Membership Information */}
+              <div>
+                <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                  <CreditCard className="w-4 h-4" />
+                  Membership Information
+                </h5>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
                     <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Type</p>
                     <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.membershipType}</p>
                   </div>
-                  <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
                     <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Status</p>
                     <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.status}</p>
                   </div>
-                  <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
                     <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Joined</p>
                     <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(selectedMember.dateJoined)}</p>
                   </div>
-                  <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
                     <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Expires</p>
                     <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(selectedMember.expiryDate)}</p>
                   </div>
+                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                    <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Last Active</p>
+                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(selectedMember.lastActive)}</p>
+                  </div>
+                  {selectedMember.proceedWithMembershipFee && (
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Membership Fee</p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.proceedWithMembershipFee}</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Last Activity */}
-              <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
-                <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Last Active</p>
-                <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(selectedMember.lastActive)}</p>
-              </div>
+              {/* Additional Message */}
+              {selectedMember.message && (
+                <div>
+                  <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <MessageCircle className="w-4 h-4" />
+                    Additional Message
+                  </h5>
+                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                    <p className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{selectedMember.message}</p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Footer Actions */}
@@ -2632,6 +5121,1012 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* Add Board Member Modal */}
+      {showAddBoardMemberModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setShowAddBoardMemberModal(false)}></div>
+          <div className={`relative w-full max-w-md rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+            <div className={`p-6 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
+              <h3 className={`text-lg font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                <UserPlus className="w-5 h-5 text-blue-400" />
+                Add Board Member
+              </h3>
+            </div>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              handleAddBoardMember({
+                name: formData.get('name') as string,
+                email: formData.get('email') as string,
+                role: formData.get('role') as 'superadmin' | 'admin',
+                status: 'active',
+              });
+            }} className="p-6 space-y-4">
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Full Name</label>
+                <input 
+                  type="text" 
+                  name="name" 
+                  required 
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
+                  placeholder="Enter full name..." 
+                />
+              </div>
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Email Address</label>
+                <input 
+                  type="email" 
+                  name="email" 
+                  required 
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
+                  placeholder="member@vara.ae" 
+                />
+              </div>
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Assign Role</label>
+                <select 
+                  name="role" 
+                  required 
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500'}`}
+                >
+                  <option value="" className="text-gray-900 bg-white">Select a role</option>
+                  <option value="superadmin" className="text-gray-900 bg-white">Superadmin (Can Edit & View)</option>
+                  <option value="admin" className="text-gray-900 bg-white">Admin (View Only)</option>
+                </select>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button type="button" onClick={() => setShowAddBoardMemberModal(false)} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
+                  Cancel
+                </button>
+                <button type="submit" className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
+                  Add Member
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Board Member Modal */}
+      {showEditBoardMemberModal && selectedBoardMember && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => {
+            setShowEditBoardMemberModal(false);
+            setSelectedBoardMember(null);
+          }}></div>
+          <div className={`relative w-full max-w-md rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+            <div className={`p-6 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
+              <h3 className={`text-lg font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                <Edit className="w-5 h-5 text-blue-400" />
+                Edit Board Member
+              </h3>
+            </div>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              handleEditBoardMember(selectedBoardMember.id, {
+                name: formData.get('name') as string,
+                email: formData.get('email') as string,
+                role: formData.get('role') as 'superadmin' | 'admin',
+              });
+            }} className="p-6 space-y-4">
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Full Name</label>
+                <input 
+                  type="text" 
+                  name="name" 
+                  defaultValue={selectedBoardMember.name}
+                  required 
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
+                />
+              </div>
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Email Address</label>
+                <input 
+                  type="email" 
+                  name="email" 
+                  defaultValue={selectedBoardMember.email}
+                  required 
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
+                />
+              </div>
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Assign Role</label>
+                <select 
+                  name="role" 
+                  defaultValue={selectedBoardMember.role}
+                  required 
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500'}`}
+                >
+                  <option value="superadmin" className="text-gray-900 bg-white">Superadmin (Can Edit & View)</option>
+                  <option value="admin" className="text-gray-900 bg-white">Admin (View Only)</option>
+                </select>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button type="button" onClick={() => {
+                  setShowEditBoardMemberModal(false);
+                  setSelectedBoardMember(null);
+                }} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
+                  Cancel
+                </button>
+                <button type="submit" className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Role Modal */}
+      {showAddRoleModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setShowAddRoleModal(false)}></div>
+          <div className={`relative w-full max-w-2xl rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+            <div className={`p-6 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
+              <h3 className={`text-lg font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                <Shield className="w-5 h-5 text-blue-400" />
+                Create New Role
+              </h3>
+            </div>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              const selectedPermissions = Array.from(formData.getAll('permissions')) as string[];
+              handleAddRole({
+                name: formData.get('name') as string,
+                description: formData.get('description') as string,
+                permissions: selectedPermissions,
+                color: formData.get('color') as string,
+              });
+            }} className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Role Name</label>
+                  <input 
+                    type="text" 
+                    name="name" 
+                    required 
+                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
+                    placeholder="e.g., Finance Manager" 
+                  />
+                </div>
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Color Theme</label>
+                  <select 
+                    name="color" 
+                    required 
+                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500'}`}
+                  >
+                    <option value="blue" className="text-gray-900 bg-white">Blue</option>
+                    <option value="emerald" className="text-gray-900 bg-white">Emerald</option>
+                    <option value="purple" className="text-gray-900 bg-white">Purple</option>
+                    <option value="amber" className="text-gray-900 bg-white">Amber</option>
+                    <option value="red" className="text-gray-900 bg-white">Red</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Description</label>
+                <textarea 
+                  name="description" 
+                  required 
+                  rows={2}
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors resize-none ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
+                  placeholder="Brief description of this role..." 
+                />
+              </div>
+              <div>
+                <label className={`block text-sm font-medium mb-3 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Module Permissions</label>
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
+                  {availablePermissions.map((perm) => {
+                    const PermIcon = perm.icon;
+                    return (
+                      <label key={perm.id} className={`flex items-start gap-3 p-3 rounded-lg cursor-pointer transition-colors ${isDarkMode ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
+                        <input
+                          type="checkbox"
+                          name="permissions"
+                          value={perm.id}
+                          className="mt-0.5 w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <PermIcon className={`w-4 h-4 ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`} />
+                            <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{perm.label}</span>
+                          </div>
+                          <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-500'}`}>{perm.description}</p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button type="button" onClick={() => setShowAddRoleModal(false)} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
+                  Cancel
+                </button>
+                <button type="submit" className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
+                  Create Role
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Role Modal */}
+      {showEditRoleModal && selectedRole && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => {
+            setShowEditRoleModal(false);
+            setSelectedRole(null);
+          }}></div>
+          <div className={`relative w-full max-w-2xl rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+            <div className={`p-6 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
+              <h3 className={`text-lg font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                <Edit className="w-5 h-5 text-blue-400" />
+                Edit Role
+              </h3>
+            </div>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              const selectedPermissions = Array.from(formData.getAll('permissions')) as string[];
+              handleEditRole(selectedRole.id, {
+                name: formData.get('name') as string,
+                description: formData.get('description') as string,
+                permissions: selectedPermissions,
+                color: formData.get('color') as string,
+              });
+            }} className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Role Name</label>
+                  <input 
+                    type="text" 
+                    name="name" 
+                    defaultValue={selectedRole.name}
+                    required 
+                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
+                  />
+                </div>
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Color Theme</label>
+                  <select 
+                    name="color" 
+                    defaultValue={selectedRole.color}
+                    required 
+                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500'}`}
+                  >
+                    <option value="blue" className="text-gray-900 bg-white">Blue</option>
+                    <option value="emerald" className="text-gray-900 bg-white">Emerald</option>
+                    <option value="purple" className="text-gray-900 bg-white">Purple</option>
+                    <option value="amber" className="text-gray-900 bg-white">Amber</option>
+                    <option value="red" className="text-gray-900 bg-white">Red</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Description</label>
+                <textarea 
+                  name="description" 
+                  defaultValue={selectedRole.description}
+                  required 
+                  rows={2}
+                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors resize-none ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
+                />
+              </div>
+              <div>
+                <label className={`block text-sm font-medium mb-3 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Module Permissions</label>
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
+                  {availablePermissions.map((perm) => {
+                    const PermIcon = perm.icon;
+                    return (
+                      <label key={perm.id} className={`flex items-start gap-3 p-3 rounded-lg cursor-pointer transition-colors ${isDarkMode ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
+                        <input
+                          type="checkbox"
+                          name="permissions"
+                          value={perm.id}
+                          defaultChecked={selectedRole.permissions.includes(perm.id)}
+                          className="mt-0.5 w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <PermIcon className={`w-4 h-4 ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`} />
+                            <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{perm.label}</span>
+                          </div>
+                          <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-500'}`}>{perm.description}</p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex gap-3 pt-4">
+                <button type="button" onClick={() => {
+                  setShowEditRoleModal(false);
+                  setSelectedRole(null);
+                }} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
+                  Cancel
+                </button>
+                <button type="submit" className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Job Modal */}
+      {showAddJobModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setShowAddJobModal(false)} />
+          <div className={`relative ${isDarkMode ? 'bg-gray-800' : 'bg-white'} rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto`}>
+            <div className={`sticky top-0 ${isDarkMode ? 'bg-gray-800' : 'bg-white'} border-b ${isDarkMode ? 'border-gray-700' : 'border-gray-200'} px-6 py-4 flex justify-between items-center`}>
+              <h3 className={`text-xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                Create New Job
+              </h3>
+              <button
+                onClick={() => setShowAddJobModal(false)}
+                className={`p-2 rounded-lg hover:bg-gray-100 ${isDarkMode ? 'hover:bg-gray-700 text-gray-400' : 'text-gray-600'}`}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddJob} className="p-6 space-y-6">
+              {/* Job Title */}
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                  Job Title *
+                </label>
+                <input
+                  type="text"
+                  name="jobTitle"
+                  required
+                  placeholder="e.g., Senior Software Engineer"
+                  className={`w-full px-4 py-2 border rounded-lg ${
+                    isDarkMode
+                      ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
+                  }`}
+                />
+              </div>
+
+              {/* Role */}
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                  Role/Department *
+                </label>
+                <input
+                  type="text"
+                  name="role"
+                  required
+                  placeholder="e.g., Software Development"
+                  className={`w-full px-4 py-2 border rounded-lg ${
+                    isDarkMode
+                      ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
+                  }`}
+                />
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                  Job Description *
+                </label>
+                <textarea
+                  name="description"
+                  required
+                  rows={4}
+                  placeholder="Describe the job responsibilities, requirements, and qualifications..."
+                  className={`w-full px-4 py-2 border rounded-lg ${
+                    isDarkMode
+                      ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
+                  }`}
+                />
+              </div>
+
+              {/* Location and Employment Type */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Location *
+                  </label>
+                  <input
+                    type="text"
+                    name="location"
+                    required
+                    placeholder="e.g., Dubai, UAE"
+                    className={`w-full px-4 py-2 border rounded-lg ${
+                      isDarkMode
+                        ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Employment Type *
+                  </label>
+                  <select
+                    name="employmentType"
+                    required
+                    className={`w-full px-4 py-2 border rounded-lg ${
+                      isDarkMode
+                        ? 'bg-gray-700 border-gray-600 text-white'
+                        : 'bg-white border-gray-300 text-gray-900'
+                    }`}
+                  >
+                    <option value="" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Select type</option>
+                    <option value="Full-time" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Full-time</option>
+                    <option value="Part-time" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Part-time</option>
+                    <option value="Contract" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Contract</option>
+                    <option value="Internship" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Internship</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Experience Level and Salary */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Experience Level *
+                  </label>
+                  <select
+                    name="experienceLevel"
+                    required
+                    className={`w-full px-4 py-2 border rounded-lg ${
+                      isDarkMode
+                        ? 'bg-gray-700 border-gray-600 text-white'
+                        : 'bg-white border-gray-300 text-gray-900'
+                    }`}
+                  >
+                    <option value="" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Select level</option>
+                    <option value="Entry Level" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Entry Level</option>
+                    <option value="Mid Level" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Mid Level</option>
+                    <option value="Senior Level" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Senior Level</option>
+                    <option value="Expert Level" className={isDarkMode ? 'bg-gray-700 text-white' : ''}>Expert Level</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Salary Range
+                  </label>
+                  <input
+                    type="text"
+                    name="salary"
+                    placeholder="e.g., AED 15,000 - 20,000"
+                    className={`w-full px-4 py-2 border rounded-lg ${
+                      isDarkMode
+                        ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              {/* Application Link and Apply By Date */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Application Link *
+                  </label>
+                  <input
+                    type="url"
+                    name="applicationLink"
+                    required
+                    placeholder="https://careers.example.com/apply"
+                    className={`w-full px-4 py-2 border rounded-lg ${
+                      isDarkMode
+                        ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Apply By Date *
+                  </label>
+                  <input
+                    type="date"
+                    name="applyByDate"
+                    required
+                    className={`w-full px-4 py-2 border rounded-lg ${
+                      isDarkMode
+                        ? 'bg-gray-700 border-gray-600 text-white'
+                        : 'bg-white border-gray-300 text-gray-900'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              {/* Submit Button */}
+              <div className="flex justify-end space-x-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowAddJobModal(false)}
+                  className={`px-4 py-2 rounded-lg ${
+                    isDarkMode
+                      ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                  }`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  Create Job
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Job Details Modal (View Applicants) */}
+      {selectedJob && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setSelectedJob(null)} />
+          <div className={`relative ${isDarkMode ? 'bg-gray-800' : 'bg-white'} rounded-lg shadow-xl max-w-5xl w-full max-h-[90vh] overflow-y-auto`}>
+            <div className={`sticky top-0 ${isDarkMode ? 'bg-gray-800' : 'bg-white'} border-b ${isDarkMode ? 'border-gray-700' : 'border-gray-200'} px-6 py-4 flex justify-between items-center`}>
+              <div>
+                <h3 className={`text-xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                  {selectedJob.jobTitle}
+                </h3>
+                <p className={`text-sm mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                  {selectedJob.role} • {selectedJob.location}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedJob(null)}
+                className={`p-2 rounded-lg hover:bg-gray-100 ${isDarkMode ? 'hover:bg-gray-700 text-gray-400' : 'text-gray-600'}`}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Job Details */}
+              <div className={`p-4 rounded-lg ${isDarkMode ? 'bg-gray-700' : 'bg-gray-50'}`}>
+                <h4 className={`font-semibold mb-3 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                  Job Details
+                </h4>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  <div>
+                    <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Employment Type</p>
+                    <p className={`font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedJob.employmentType}</p>
+                  </div>
+                  <div>
+                    <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Experience Level</p>
+                    <p className={`font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedJob.experienceLevel}</p>
+                  </div>
+                  <div>
+                    <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Salary</p>
+                    <p className={`font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedJob.salary || 'Not disclosed'}</p>
+                  </div>
+                  <div>
+                    <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Apply By</p>
+                    <p className={`font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{new Date(selectedJob.applyByDate).toLocaleDateString()}</p>
+                  </div>
+                  <div>
+                    <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Posted On</p>
+                    <p className={`font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{new Date(selectedJob.createdAt).toLocaleDateString()}</p>
+                  </div>
+                  <div>
+                    <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Status</p>
+                    <span className={`inline-block px-2 py-1 rounded text-sm font-medium ${
+                      selectedJob.status === 'published'
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-yellow-100 text-yellow-800'
+                    }`}>
+                      {selectedJob.status === 'published' ? 'Published' : 'Draft'}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'} mb-2`}>Description</p>
+                  <p className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>{selectedJob.description}</p>
+                </div>
+                <div className="mt-4">
+                  <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'} mb-2`}>Application Link</p>
+                  <a
+                    href={selectedJob.applicationLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:text-blue-700 hover:underline"
+                  >
+                    {selectedJob.applicationLink}
+                  </a>
+                </div>
+              </div>
+
+              {/* Applicants Section */}
+              <div>
+                <h4 className={`font-semibold mb-4 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                  Applicants ({selectedJob.applicants.length})
+                </h4>
+                
+                {selectedJob.applicants.length > 0 ? (
+                  <div className="space-y-3">
+                    {selectedJob.applicants.map((applicant) => (
+                      <div
+                        key={applicant.id}
+                        className={`p-4 rounded-lg border ${
+                          isDarkMode ? 'bg-gray-700 border-gray-600' : 'bg-white border-gray-200'
+                        }`}
+                      >
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <div className="flex items-center space-x-3 mb-2">
+                              <h5 className={`font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                                {applicant.memberName}
+                              </h5>
+                              <span className={`px-2 py-1 rounded text-xs font-medium ${
+                                applicant.status === 'hired' ? 'bg-green-100 text-green-800' :
+                                applicant.status === 'shortlisted' ? 'bg-blue-100 text-blue-800' :
+                                applicant.status === 'rejected' ? 'bg-red-100 text-red-800' :
+                                'bg-gray-100 text-gray-800'
+                              }`}>
+                                {applicant.status.charAt(0).toUpperCase() + applicant.status.slice(1)}
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                <Mail className="w-4 h-4 inline mr-2" />
+                                {applicant.memberEmail}
+                              </p>
+                              <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                <Calendar className="w-4 h-4 inline mr-2" />
+                                Applied on: {new Date(applicant.appliedDate).toLocaleDateString()}
+                              </p>
+                              {applicant.resumeLink && (
+                                <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                  <FileText className="w-4 h-4 inline mr-2" />
+                                  <a
+                                    href={applicant.resumeLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-blue-600 hover:text-blue-700 hover:underline"
+                                  >
+                                    View Resume
+                                  </a>
+                                </p>
+                              )}
+                            </div>
+                            {applicant.coverLetter && (
+                              <div className="mt-3">
+                                <p className={`text-sm font-medium ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                                  Cover Letter:
+                                </p>
+                                <p className={`text-sm mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                                  {applicant.coverLetter}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <Users className={`w-12 h-12 mx-auto mb-3 ${isDarkMode ? 'text-gray-600' : 'text-gray-400'}`} />
+                    <p className={`${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                      No applicants yet
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Report Modal */}
+      {showReportModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setShowReportModal(false)}></div>
+          <div className={`relative w-full max-w-7xl max-h-[90vh] rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+            {/* Header */}
+            <div className={`p-6 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'} flex items-center justify-between`}>
+              <div>
+                <h3 className={`text-xl font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                  <FileText className="w-6 h-6 text-violet-400" />
+                  {reportType.charAt(0).toUpperCase() + reportType.slice(1)} Report
+                  <span className={`text-sm font-normal ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                    ({reportPeriod === 'today' ? 'Today' : reportPeriod === 'weekly' ? 'This Week' : reportPeriod === 'monthly' ? 'This Month' : reportPeriod === 'yearly' ? 'This Year' : 'Custom Range'})
+                  </span>
+                </h3>
+                <p className={`text-sm mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                  Generated on {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </p>
+              </div>
+              <button onClick={() => setShowReportModal(false)} className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10' : 'hover:bg-gray-100'}`}>
+                <X className={`w-5 h-5 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`} />
+              </button>
+            </div>
+
+            {/* Report Content - Scrollable */}
+            <div className="p-6 max-h-[60vh] overflow-y-auto">
+              {/* Custom Date Range Selection */}
+              {reportPeriod === 'custom' && (
+                <div className={`p-4 rounded-xl mb-6 ${isDarkMode ? 'bg-white/[0.02] border border-white/10' : 'bg-gray-50 border border-gray-200'}`}>
+                  <h4 className={`text-sm font-semibold mb-3 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Select Date Range</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className={`block text-xs mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>Start Date</label>
+                      <input
+                        type="date"
+                        value={customDateRange.start}
+                        onChange={(e) => setCustomDateRange({ ...customDateRange, start: e.target.value })}
+                        className={`w-full px-3 py-2 rounded-lg border ${isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`block text-xs mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>End Date</label>
+                      <input
+                        type="date"
+                        value={customDateRange.end}
+                        onChange={(e) => setCustomDateRange({ ...customDateRange, end: e.target.value })}
+                        className={`w-full px-3 py-2 rounded-lg border ${isDarkMode ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900'}`}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Summary Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div className={`p-5 rounded-xl border ${isDarkMode ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'}`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className={`text-xs font-medium ${isDarkMode ? 'text-emerald-400/70' : 'text-emerald-600/70'}`}>Total {reportType === 'income' ? 'Income' : reportType === 'expense' ? 'Expenses' : reportType === 'balance' ? 'Net Profit' : 'Records'}</p>
+                      <p className={`text-2xl font-bold mt-1 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                        {reportType === 'income' ? 'AED 0' : reportType === 'expense' ? 'AED 0' : reportType === 'balance' ? 'AED 0' : reportType === 'membership' ? '0' : reportType === 'approvals' ? '0' : reportType === 'events' ? '0' : '0'}
+                      </p>
+                    </div>
+                    <div className={`p-3 rounded-xl ${isDarkMode ? 'bg-emerald-500/20' : 'bg-emerald-100'}`}>
+                      <TrendingUp className={`w-6 h-6 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                    </div>
+                  </div>
+                </div>
+                <div className={`p-5 rounded-xl border ${isDarkMode ? 'bg-violet-500/10 border-violet-500/20' : 'bg-violet-50 border-violet-200'}`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className={`text-xs font-medium ${isDarkMode ? 'text-violet-400/70' : 'text-violet-600/70'}`}>Average</p>
+                      <p className={`text-2xl font-bold mt-1 ${isDarkMode ? 'text-violet-400' : 'text-violet-700'}`}>
+                        {reportType === 'income' || reportType === 'expense' || reportType === 'balance' ? 'AED 0' : '0'}
+                      </p>
+                    </div>
+                    <div className={`p-3 rounded-xl ${isDarkMode ? 'bg-violet-500/20' : 'bg-violet-100'}`}>
+                      <BarChart3 className={`w-6 h-6 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`} />
+                    </div>
+                  </div>
+                </div>
+                <div className={`p-5 rounded-xl border ${isDarkMode ? 'bg-blue-500/10 border-blue-500/20' : 'bg-blue-50 border-blue-200'}`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className={`text-xs font-medium ${isDarkMode ? 'text-blue-400/70' : 'text-blue-600/70'}`}>Growth</p>
+                      <p className={`text-2xl font-bold mt-1 ${isDarkMode ? 'text-blue-400' : 'text-blue-700'}`}>+12.5%</p>
+                    </div>
+                    <div className={`p-3 rounded-xl ${isDarkMode ? 'bg-blue-500/20' : 'bg-blue-100'}`}>
+                      <Activity className={`w-6 h-6 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Data Table */}
+              <div className={`rounded-xl border overflow-hidden ${isDarkMode ? 'bg-white/[0.02] border-white/10' : 'bg-white border-gray-200'}`}>
+                <div className={`p-4 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'} flex items-center justify-between`}>
+                  <h4 className={`text-sm font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <Table className="w-4 h-4" />
+                    Detailed {reportType.charAt(0).toUpperCase() + reportType.slice(1)} Data
+                  </h4>
+                  <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                    {reportType === 'income' ? incomeRecords.length : reportType === 'expense' ? expenseRecords.length : reportType === 'membership' ? memberAccounts.length : reportType === 'approvals' ? pendingApplications.length : reportType === 'events' ? events.length : announcements.length} Records
+                  </span>
+                </div>
+                <div className="overflow-x-auto max-h-[400px] overflow-y-auto">
+                  <table className="w-full">
+                    <thead className={`sticky top-0 z-10 ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                      <tr>
+                        {reportType === 'income' && (
+                          <>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>ID</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Source</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Category</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Amount</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Date</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Payment Mode</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Status</th>
+                          </>
+                        )}
+                        {reportType === 'expense' && (
+                          <>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>ID</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Category</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Vendor</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Amount</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Date</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Payment Mode</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Status</th>
+                          </>
+                        )}
+                        {reportType === 'balance' && (
+                          <>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Type</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Category</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Description</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Amount</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Date</th>
+                          </>
+                        )}
+                        {reportType === 'membership' && (
+                          <>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>ID</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Name</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Email</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Type</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Status</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Joined Date</th>
+                          </>
+                        )}
+                        {reportType === 'approvals' && (
+                          <>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>ID</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Name</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Email</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Job Title</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Status</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Applied Date</th>
+                          </>
+                        )}
+                        {reportType === 'events' && (
+                          <>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>ID</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Title</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Date</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Location</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Attendees</th>
+                          </>
+                        )}
+                        {reportType === 'announcements' && (
+                          <>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>ID</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Title</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Category</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Posted By</th>
+                            <th className={`px-4 py-3 text-left text-xs font-semibold uppercase ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Date</th>
+                          </>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className={`${isDarkMode ? 'divide-y divide-white/5' : 'divide-y divide-gray-200'}`}>
+                      {reportType === 'income' && incomeRecords.map((record) => (
+                        <tr key={record.id} className={`transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-gray-50'}`}>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{record.id}</td>
+                          <td className={`px-4 py-3 text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{record.source}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{record.category}</td>
+                          <td className={`px-4 py-3 text-sm font-semibold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>AED {record.amount.toLocaleString()}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{formatDate(record.date)}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{record.paymentMode}</td>
+                          <td className={`px-4 py-3`}>
+                            <span className={`px-2 py-1 rounded-lg text-xs font-medium border ${getStatusColor(record.status)}`}>
+                              {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      {reportType === 'expense' && expenseRecords.map((record) => (
+                        <tr key={record.id} className={`transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-gray-50'}`}>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{record.id}</td>
+                          <td className={`px-4 py-3 text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{record.category}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{record.vendor || '-'}</td>
+                          <td className={`px-4 py-3 text-sm font-semibold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>${record.amount.toLocaleString()}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{formatDate(record.date)}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{record.paymentMode}</td>
+                          <td className={`px-4 py-3`}>
+                            <span className={`px-2 py-1 rounded-lg text-xs font-medium border ${getStatusColor(record.status)}`}>
+                              {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      {reportType === 'membership' && memberAccounts.map((member) => (
+                        <tr key={member.id} className={`transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-gray-50'}`}>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{member.id}</td>
+                          <td className={`px-4 py-3 text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{member.name}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{member.email}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{member.membershipType}</td>
+                          <td className={`px-4 py-3`}>
+                            <span className={`px-2 py-1 rounded-lg text-xs font-medium border ${getStatusColor(member.status)}`}>
+                              {member.status.charAt(0).toUpperCase() + member.status.slice(1)}
+                            </span>
+                          </td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{formatDate(member.dateJoined)}</td>
+                        </tr>
+                      ))}
+                      {reportType === 'approvals' && pendingApplications.map((app) => (
+                        <tr key={app.id} className={`transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-gray-50'}`}>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{app.id}</td>
+                          <td className={`px-4 py-3 text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{app.fullName}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{app.email}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{app.jobTitle}</td>
+                          <td className={`px-4 py-3`}>
+                            <span className={`px-2 py-1 rounded-lg text-xs font-medium border ${getStatusColor(app.status)}`}>
+                              {app.status.charAt(0).toUpperCase() + app.status.slice(1)}
+                            </span>
+                          </td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Jan 2026</td>
+                        </tr>
+                      ))}
+                      {reportType === 'events' && events.map((event) => (
+                        <tr key={event.id} className={`transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-gray-50'}`}>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{event.id}</td>
+                          <td className={`px-4 py-3 text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{event.title}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{formatDate(event.date)}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{event.location}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>-</td>
+                        </tr>
+                      ))}
+                      {reportType === 'announcements' && announcements.map((announcement) => (
+                        <tr key={announcement.id} className={`transition-colors ${isDarkMode ? 'hover:bg-white/[0.02]' : 'hover:bg-gray-50'}`}>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{announcement.id}</td>
+                          <td className={`px-4 py-3 text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{announcement.title}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{announcement.type}</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Admin</td>
+                          <td className={`px-4 py-3 text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>{formatDate(announcement.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Actions - Download Options */}
+            <div className={`p-6 border-t ${isDarkMode ? 'border-white/10' : 'border-gray-200'} flex items-center justify-between`}>
+              <p className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                Select a format to download this report
+              </p>
+              <div className="flex gap-3">
+                <button 
+                  onClick={() => alert('Downloading PDF...')}
+                  className={`px-4 py-2.5 rounded-lg font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 ${isDarkMode ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30' : 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200'}`}
+                >
+                  <FileDown className="w-4 h-4" />
+                  PDF
+                </button>
+                <button 
+                  onClick={() => alert('Downloading Excel...')}
+                  className={`px-4 py-2.5 rounded-lg font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 ${isDarkMode ? 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/30' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200'}`}
+                >
+                  <FileDown className="w-4 h-4" />
+                  Excel
+                </button>
+                <button 
+                  onClick={() => alert('Downloading CSV...')}
+                  className={`px-4 py-2.5 rounded-lg font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 ${isDarkMode ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 border border-blue-500/30' : 'bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200'}`}
+                >
+                  <FileDown className="w-4 h-4" />
+                  CSV
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Scroll to Top Button */}
       <button 
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -2639,6 +6134,7 @@ export default function AdminDashboard() {
       >
         <ChevronUp className="w-5 h-5" />
       </button>
+      </div>
     </div>
   );
 }

@@ -29,9 +29,10 @@ export default function Login() {
 
   const onSubmit = async (data: LoginFormData) => {
     try {
-      await login(data);
+      const redirectUrl = await login(data);
       toast.success('Welcome back!');
-      navigate('/dashboard');
+      // Redirect to the URL provided by the backend
+      navigate(redirectUrl || '/dashboard');
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Login failed');
     }

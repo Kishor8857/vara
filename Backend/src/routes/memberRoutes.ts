@@ -1,0 +1,112 @@
+import { Router, Request, Response } from 'express';
+import { authenticateToken } from '../middleware/auth';
+import * as memberService from '../services/memberService';
+
+const router = Router();
+
+// Get all members (Admin only)
+router.get('/', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const members = await memberService.getAllMembers();
+    res.json({ success: true, data: members });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Get member stats
+router.get('/stats', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const stats = await memberService.getMemberStats();
+    res.json({ success: true, data: stats });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Get membership types
+router.get('/types', async (req: Request, res: Response) => {
+  try {
+    const types = await memberService.getMembershipTypes();
+    res.json({ success: true, data: types });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Get member by member ID
+router.get('/:memberId', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const { memberId } = req.params;
+    const member = await memberService.getMemberById(memberId);
+    if (!member) {
+      return res.status(404).json({ success: false, message: 'Member not found' });
+    }
+    res.json({ success: true, data: member });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Get current user's member profile
+router.get('/me/profile', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'User not authenticated' });
+    }
+    const member = await memberService.getMemberByUserId(userId);
+    if (!member) {
+      return res.status(404).json({ success: false, message: 'Member profile not found' });
+    }
+    res.json({ success: true, data: member });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Create member (Admin only)
+router.post('/', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const member = await memberService.createMember(req.body);
+    res.status(201).json({ success: true, data: member });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Update member
+router.put('/:memberId', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const { memberId } = req.params;
+    const member = await memberService.updateMember(memberId, req.body);
+    res.json({ success: true, data: member });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Delete member (Admin only)
+router.delete('/:memberId', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const { memberId } = req.params;
+    await memberService.deleteMember(memberId);
+    res.json({ success: true, message: 'Member deleted successfully' });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Update membership status
+router.patch('/:membershipId/status', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const { membershipId } = req.params;
+    const { status } = req.body;
+    const membership = await memberService.updateMembershipStatus(membershipId, status);
+    res.json({ success: true, data: membership });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+export default router;

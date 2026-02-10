@@ -3,6 +3,7 @@ export interface User {
   name: string;
   email: string;
   phone: string;
+  role?: 'user' | 'admin' | 'superadmin';
   linkedin_url?: string;
   portfolio_link?: string;
   behance_url?: string;
@@ -35,6 +36,7 @@ export interface RegisterData {
 export interface AuthResponse {
   success: boolean;
   message: string;
+  redirectUrl?: string;
   data?: {
     user: User;
     token: string;
