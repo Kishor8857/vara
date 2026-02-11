@@ -392,7 +392,7 @@ router.get('/expense-summary', authenticateToken, async (req: Request, res: Resp
 // POST: Create announcement
 router.post('/announcements', authenticateToken, async (req: Request, res: Response) => {
   try {
-    const { title, message, priority, type, status, expiry_date } = req.body;
+    const { title, message, priority, type, status, expiry_date, date, content } = req.body;
 
     // Validate required fields
     if (!title || !message) {
@@ -401,12 +401,12 @@ router.post('/announcements', authenticateToken, async (req: Request, res: Respo
 
     // Validate priority
     if (priority && !['high', 'medium', 'low'].includes(priority)) {
-      return res.status(400).json({ success: false, message: 'Priority must be high, medium, or low' });
+      return res.status(400).json({ success: false, message: 'Priority must be: high, medium, or low' });
     }
 
     // Validate type
     if (type && !['news', 'alert', 'update', 'general'].includes(type)) {
-      return res.status(400).json({ success: false, message: 'Type must be news, alert, update, or general' });
+      return res.status(400).json({ success: false, message: 'Type must be: general, news, alert, or update' });
     }
 
     // Validate status
@@ -414,6 +414,7 @@ router.post('/announcements', authenticateToken, async (req: Request, res: Respo
       return res.status(400).json({ success: false, message: 'Status must be draft or published' });
     }
 
+    const userId = req.user?.userId;
     const announcement = await adminService.createAnnouncement({
         title,
         message,
@@ -421,7 +422,8 @@ router.post('/announcements', authenticateToken, async (req: Request, res: Respo
         type: type || 'general',
         status: status || 'draft',
         expiry_date,
-      });
+        created_at: date || new Date().toISOString().split('T')[0],
+      }, userId);
 
     res.status(201).json({ success: true, data: announcement });
   } catch (error: any) {
@@ -572,6 +574,18 @@ router.post('/jobs', authenticateToken, async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Missing required fields' });
     }
 
+    // Validate employment type
+    const validEmploymentTypes = ['Full-time', 'Part-time', 'Contract', 'Internship'];
+    if (!validEmploymentTypes.includes(employment_type)) {
+      return res.status(400).json({ success: false, message: 'Employment type must be: Full-time, Part-time, Contract, or Internship' });
+    }
+
+    // Validate experience level
+    const validExperienceLevels = ['Entry Level', 'Mid Level', 'Senior Level', 'Expert Level'];
+    if (!validExperienceLevels.includes(experience_level)) {
+      return res.status(400).json({ success: false, message: 'Experience level must be: Entry Level, Mid Level, Senior Level, or Expert Level' });
+    }
+
     // Validate status is draft or published
     if (status && !['draft', 'published'].includes(status)) {
       return res.status(400).json({ success: false, message: 'Status must be draft or published' });
@@ -619,6 +633,22 @@ router.put('/jobs/:id', authenticateToken, async (req: Request, res: Response) =
   try {
     const { id } = req.params;
     const updates = req.body;
+
+    // Validate employment type if provided
+    if (updates.employment_type) {
+      const validEmploymentTypes = ['Full-time', 'Part-time', 'Contract', 'Internship'];
+      if (!validEmploymentTypes.includes(updates.employment_type)) {
+        return res.status(400).json({ success: false, message: 'Employment type must be: Full-time, Part-time, Contract, or Internship' });
+      }
+    }
+
+    // Validate experience level if provided
+    if (updates.experience_level) {
+      const validExperienceLevels = ['Entry Level', 'Mid Level', 'Senior Level', 'Expert Level'];
+      if (!validExperienceLevels.includes(updates.experience_level)) {
+        return res.status(400).json({ success: false, message: 'Experience level must be: Entry Level, Mid Level, Senior Level, or Expert Level' });
+      }
+    }
 
     // Validate status if provided
     if (updates.status && !['draft', 'published'].includes(updates.status)) {

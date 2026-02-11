@@ -620,7 +620,9 @@ export const createAnnouncement = async (announcement: Announcement, adminId?: s
     .from('announcements')
     .insert([{
       title: announcement.title,
+      content: announcement.message, // Map message to content (required field)
       message: announcement.message,
+      date: announcement.created_at || new Date().toISOString().split('T')[0], // Add required date field
       priority: announcement.priority || 'medium',
       type: announcement.type || 'general',
       status: announcement.status || 'draft',

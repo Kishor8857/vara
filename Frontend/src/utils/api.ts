@@ -168,7 +168,7 @@ export const adminAPI = {
     api.get('/admin/expense-summary', { params }),
   
   // Events (Admin - can manage draft and published)
-  getEventsAdmin: () => api.get('/admin/events-admin'),
+  getEventsAdmin: () => api.get('/admin/events'), // Get all events including drafts
   createEvent: (data: Record<string, unknown>) => api.post('/admin/events', data),
   updateEvent: (id: string, data: Record<string, unknown>) => api.put(`/admin/events/${id}`, data),
   deleteEvent: (id: string) => api.delete(`/admin/events/${id}`),
@@ -178,6 +178,12 @@ export const adminAPI = {
   createAnnouncement: (data: Record<string, unknown>) => api.post('/admin/announcements', data),
   updateAnnouncement: (id: string, data: Record<string, unknown>) => api.put(`/admin/announcements/${id}`, data),
   deleteAnnouncement: (id: string) => api.delete(`/admin/announcements/${id}`),
+  
+  // Jobs (Admin - can manage draft and published)
+  getJobsAdmin: () => api.get('/admin/jobs'),
+  createJob: (data: Record<string, unknown>) => api.post('/admin/jobs', data),
+  updateJob: (id: string, data: Record<string, unknown>) => api.put(`/admin/jobs/${id}`, data),
+  deleteJob: (id: string) => api.delete(`/admin/jobs/${id}`),
   
   // Activity & Notifications
   getActivityLogs: (params?: { limit?: number }) => api.get('/admin/activity-logs', { params }),

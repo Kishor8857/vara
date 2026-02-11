@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS announcements (
   date DATE NOT NULL,
   priority VARCHAR(20) DEFAULT 'medium' CHECK (priority IN ('high', 'medium', 'low')),
   message TEXT,
-  type VARCHAR(50),
+  type VARCHAR(50) DEFAULT 'general' CHECK (type IN ('news', 'alert', 'update', 'general')),
   status VARCHAR(20) DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),

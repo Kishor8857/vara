@@ -718,9 +718,9 @@ export default function AdminDashboard() {
         applicationsAPI.getAll({ status: 'pending' }),
         adminAPI.getIncomeRecords(),
         adminAPI.getExpenseRecords(),
-        eventsAPI.getAll(),
-        eventsAPI.getAnnouncements(),
-        jobsAPI.getAll(),
+        adminAPI.getEventsAdmin(), // Use admin endpoint to get all events (drafts + published)
+        adminAPI.getAnnouncementsAdmin(), // Use admin endpoint to get all announcements
+        adminAPI.getJobsAdmin(), // Use admin endpoint to get all jobs
         adminAPI.getBoardMembers(),
         adminAPI.getExpenseSummary(),
         authAPI.getPendingUsers(),
@@ -802,12 +802,37 @@ export default function AdminDashboard() {
 
       // Update announcements
       if (announcementsRes.status === 'fulfilled' && announcementsRes.value.data?.data) {
-        setAnnouncements(announcementsRes.value.data.data);
+        const transformedAnnouncements = announcementsRes.value.data.data.map((announcement: any) => ({
+          id: announcement.id,
+          title: announcement.title,
+          message: announcement.message,
+          priority: announcement.priority,
+          type: announcement.type,
+          status: announcement.status,
+          createdAt: announcement.created_at,
+          expiryDate: announcement.expiry_date,
+        }));
+        setAnnouncements(transformedAnnouncements);
       }
 
       // Update jobs
       if (jobsRes.status === 'fulfilled' && jobsRes.value.data?.data) {
-        setJobs(jobsRes.value.data.data);
+        const transformedJobs = jobsRes.value.data.data.map((job: any) => ({
+          id: job.id,
+          jobTitle: job.job_title,
+          description: job.description,
+          role: job.role,
+          applicationLink: job.application_link,
+          applyByDate: job.apply_by_date,
+          location: job.location,
+          employmentType: job.employment_type,
+          experienceLevel: job.experience_level,
+          salary: job.salary,
+          status: job.status,
+          createdAt: job.created_at,
+          applicants: []
+        }));
+        setJobs(transformedJobs);
       }
 
       // Update board members
@@ -1073,86 +1098,198 @@ export default function AdminDashboard() {
     setBalancePaymentMode('Cash');
   };
 
-  const handleAddEvent = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddEvent = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const newEvent: Event = {
-      id: `EVT-${String(events.length + 1).padStart(3, '0')}`,
-      title: formData.get('title') as string,
-      description: formData.get('description') as string,
-      date: formData.get('date') as string,
-      time: formData.get('time') as string,
-      location: formData.get('location') as string,
-      registrationLink: formData.get('registrationLink') as string,
-      maxParticipants: Number(formData.get('maxParticipants')) || undefined,
-      category: formData.get('category') as string,
-      bannerImage: eventBannerPreview || undefined,
-      status: 'draft',
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    setEvents([newEvent, ...events]);
-    setShowAddEventModal(false);
-    setEventBannerPreview(null);
+    
+    try {
+      const eventData = {
+        title: formData.get('title') as string,
+        description: formData.get('description') as string,
+        date: formData.get('date') as string,
+        time: formData.get('time') as string,
+        location: formData.get('location') as string,
+        registration_link: formData.get('registrationLink') as string,
+        max_participants: formData.get('maxParticipants') ? Number(formData.get('maxParticipants')) : null,
+        category: formData.get('category') as string,
+        banner_image: eventBannerPreview || null,
+        status: 'draft', // Create as draft, can be published later
+        type: 'upcoming',
+      };
+
+      console.log('📤 Creating event:', eventData);
+      const response = await adminAPI.createEvent(eventData);
+      console.log('✅ Event created successfully:', response.data);
+
+      // Add to local state
+      const createdEvent: Event = {
+        id: response.data.data.id,
+        title: eventData.title,
+        description: eventData.description || '',
+        date: eventData.date,
+        time: eventData.time,
+        location: eventData.location,
+        registrationLink: eventData.registration_link || '',
+        maxParticipants: eventData.max_participants || undefined,
+        category: eventData.category,
+        bannerImage: eventData.banner_image || undefined,
+        status: 'draft',
+        createdAt: new Date().toISOString().split('T')[0],
+      };
+      setEvents([createdEvent, ...events]);
+      
+      // Show success notification
+      toast.success('Event created successfully!');
+      
+      setShowAddEventModal(false);
+      setEventBannerPreview(null);
+    } catch (error: any) {
+      console.error('❌ Error creating event:', error);
+      toast.error(error.response?.data?.message || 'Failed to create event');
+    }
   };
 
-  const handlePublishEvent = (eventId: string) => {
-    setEvents(events.map(event => 
-      event.id === eventId ? { ...event, status: 'published' } : event
-    ));
+  const handlePublishEvent = async (eventId: string) => {
+    try {
+      console.log('📤 Publishing event:', eventId);
+      await adminAPI.updateEvent(eventId, { status: 'published' });
+      
+      // Update local state
+      setEvents(events.map(event => 
+        event.id === eventId ? { ...event, status: 'published' } : event
+      ));
+      
+      toast.success('Event published successfully!');
+    } catch (error: any) {
+      console.error('❌ Error publishing event:', error);
+      toast.error(error.response?.data?.message || 'Failed to publish event');
+    }
   };
 
-  const handleAddAnnouncement = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddAnnouncement = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const newAnnouncement: Announcement = {
-      id: `ANN-${String(announcements.length + 1).padStart(3, '0')}`,
-      title: formData.get('title') as string,
-      message: formData.get('message') as string,
-      priority: formData.get('priority') as 'high' | 'medium' | 'low',
-      type: formData.get('type') as 'news' | 'alert' | 'update' | 'general',
-      expiryDate: formData.get('expiryDate') as string || undefined,
-      status: 'draft',
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    setAnnouncements([newAnnouncement, ...announcements]);
-    setShowAddAnnouncementModal(false);
+    
+    try {
+      const announcementData = {
+        title: formData.get('title') as string,
+        message: formData.get('message') as string,
+        priority: formData.get('priority') as 'high' | 'medium' | 'low',
+        type: formData.get('type') as 'news' | 'alert' | 'update' | 'general',
+        expiry_date: formData.get('expiryDate') as string || null,
+        status: 'draft',
+        date: new Date().toISOString().split('T')[0], // Add current date
+        content: formData.get('message') as string, // Announcements table uses 'content' field
+      };
+
+      console.log('📤 Creating announcement:', announcementData);
+      const response = await adminAPI.createAnnouncement(announcementData);
+      console.log('✅ Announcement created successfully:', response.data);
+
+      // Add to local state - transform database fields to frontend interface
+      const apiData = response.data.data;
+      const createdAnnouncement: Announcement = {
+        id: apiData.id,
+        title: apiData.title,
+        message: apiData.message,
+        priority: apiData.priority,
+        type: apiData.type,
+        expiryDate: apiData.expiry_date || undefined,
+        status: apiData.status,
+        createdAt: apiData.created_at || new Date().toISOString().split('T')[0],
+      };
+      setAnnouncements([createdAnnouncement, ...announcements]);
+      
+      toast.success('Announcement created successfully!');
+      setShowAddAnnouncementModal(false);
+    } catch (error: any) {
+      console.error('❌ Error creating announcement:', error);
+      toast.error(error.response?.data?.message || 'Failed to create announcement');
+    }
   };
 
-  const handlePublishAnnouncement = (announcementId: string) => {
-    setAnnouncements(announcements.map(announcement => 
-      announcement.id === announcementId ? { ...announcement, status: 'published' } : announcement
-    ));
+  const handlePublishAnnouncement = async (announcementId: string) => {
+    try {
+      console.log('📤 Publishing announcement:', announcementId);
+      await adminAPI.updateAnnouncement(announcementId, { status: 'published' });
+      
+      // Update local state
+      setAnnouncements(announcements.map(announcement => 
+        announcement.id === announcementId ? { ...announcement, status: 'published' } : announcement
+      ));
+      
+      toast.success('Announcement published successfully!');
+    } catch (error: any) {
+      console.error('❌ Error publishing announcement:', error);
+      toast.error(error.response?.data?.message || 'Failed to publish announcement');
+    }
   };
 
   // Job Handlers
-  const handleAddJob = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddJob = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     
-    const newJob: Job = {
-      id: `JOB-${String(jobs.length + 1).padStart(3, '0')}`,
-      jobTitle: formData.get('jobTitle') as string,
-      description: formData.get('description') as string,
-      role: formData.get('role') as string,
-      applicationLink: formData.get('applicationLink') as string,
-      applyByDate: formData.get('applyByDate') as string,
-      location: formData.get('location') as string,
-      employmentType: formData.get('employmentType') as string,
-      experienceLevel: formData.get('experienceLevel') as string,
-      salary: formData.get('salary') as string,
-      status: 'published',
-      createdAt: new Date().toISOString().split('T')[0],
-      applicants: []
-    };
-    
-    setJobs([...jobs, newJob]);
-    setShowAddJobModal(false);
+    try {
+      const jobData = {
+        job_title: formData.get('jobTitle') as string,
+        description: formData.get('description') as string,
+        role: formData.get('role') as string,
+        application_link: formData.get('applicationLink') as string,
+        apply_by_date: formData.get('applyByDate') as string,
+        location: formData.get('location') as string,
+        employment_type: formData.get('employmentType') as string,
+        experience_level: formData.get('experienceLevel') as string,
+        salary: formData.get('salary') as string || null,
+        status: 'draft'
+      };
+
+      console.log('📤 Creating job:', jobData);
+      const response = await adminAPI.createJob(jobData);
+      console.log('✅ Job created successfully:', response.data);
+
+      // Transform API response to frontend interface
+      const apiData = response.data.data;
+      const createdJob: Job = {
+        id: apiData.id,
+        jobTitle: apiData.job_title,
+        description: apiData.description,
+        role: apiData.role,
+        applicationLink: apiData.application_link,
+        applyByDate: apiData.apply_by_date,
+        location: apiData.location,
+        employmentType: apiData.employment_type,
+        experienceLevel: apiData.experience_level,
+        salary: apiData.salary,
+        status: apiData.status,
+        createdAt: apiData.created_at || new Date().toISOString().split('T')[0],
+        applicants: []
+      };
+      
+      setJobs([createdJob, ...jobs]);
+      toast.success('Job created successfully!');
+      setShowAddJobModal(false);
+    } catch (error: any) {
+      console.error('❌ Error creating job:', error);
+      toast.error(error.response?.data?.message || 'Failed to create job');
+    }
   };
 
-  const handlePublishJob = (jobId: string) => {
-    setJobs(jobs.map(job => 
-      job.id === jobId ? { ...job, status: 'published' } : job
-    ));
+  const handlePublishJob = async (jobId: string) => {
+    try {
+      console.log('📤 Publishing job:', jobId);
+      await adminAPI.updateJob(jobId, { status: 'published' });
+      
+      // Update local state
+      setJobs(jobs.map(job => 
+        job.id === jobId ? { ...job, status: 'published' } : job
+      ));
+      
+      toast.success('Job published successfully!');
+    } catch (error: any) {
+      console.error('❌ Error publishing job:', error);
+      toast.error(error.response?.data?.message || 'Failed to publish job');
+    }
   };
 
   // Membership Application Handlers
@@ -3003,14 +3140,22 @@ export default function AdminDashboard() {
                                 </span>
                                 <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
                                   announcement.priority === 'high'
-                                    ? isDarkMode ? 'bg-red-500/15 text-red-400' : 'bg-red-50 text-red-700'
+                                    ? isDarkMode ? 'bg-red-500/15 text-red-400 border border-red-500/20' : 'bg-red-50 text-red-700 border border-red-200'
                                     : announcement.priority === 'medium'
-                                    ? isDarkMode ? 'bg-yellow-500/15 text-yellow-400' : 'bg-yellow-50 text-yellow-700'
-                                    : isDarkMode ? 'bg-green-500/15 text-green-400' : 'bg-green-50 text-green-700'
+                                    ? isDarkMode ? 'bg-yellow-500/15 text-yellow-400 border border-yellow-500/20' : 'bg-yellow-50 text-yellow-700 border border-yellow-200'
+                                    : isDarkMode ? 'bg-blue-500/15 text-blue-400 border border-blue-500/20' : 'bg-blue-50 text-blue-700 border border-blue-200'
                                 }`}>
                                   {announcement.priority.toUpperCase()}
                                 </span>
-                                <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-700'}`}>
+                                <span className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
+                                  announcement.type === 'alert'
+                                    ? isDarkMode ? 'bg-orange-500/15 text-orange-400 border border-orange-500/20' : 'bg-orange-50 text-orange-700 border border-orange-200'
+                                    : announcement.type === 'news'
+                                    ? isDarkMode ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/20' : 'bg-cyan-50 text-cyan-700 border border-cyan-200'
+                                    : announcement.type === 'update'
+                                    ? isDarkMode ? 'bg-purple-500/15 text-purple-400 border border-purple-500/20' : 'bg-purple-50 text-purple-700 border border-purple-200'
+                                    : isDarkMode ? 'bg-gray-500/15 text-gray-400 border border-gray-500/20' : 'bg-gray-50 text-gray-700 border border-gray-200'
+                                }`}>
                                   {announcement.type.charAt(0).toUpperCase() + announcement.type.slice(1)}
                                 </span>
                               </div>
@@ -4781,7 +4926,7 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Priority</label>
-                  <select name="priority" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-orange-500' : 'bg-white border-gray-200 text-gray-900 focus:border-orange-500'}`}>
+                  <select name="priority" defaultValue="medium" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-orange-500' : 'bg-white border-gray-200 text-gray-900 focus:border-orange-500'}`}>
                     <option value="low" className="text-gray-900 bg-white">Low</option>
                     <option value="medium" className="text-gray-900 bg-white">Medium</option>
                     <option value="high" className="text-gray-900 bg-white">High</option>
@@ -4789,7 +4934,7 @@ export default function AdminDashboard() {
                 </div>
                 <div>
                   <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Type</label>
-                  <select name="type" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-orange-500' : 'bg-white border-gray-200 text-gray-900 focus:border-orange-500'}`}>
+                  <select name="type" defaultValue="general" required className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-orange-500' : 'bg-white border-gray-200 text-gray-900 focus:border-orange-500'}`}>
                     <option value="general" className="text-gray-900 bg-white">General</option>
                     <option value="news" className="text-gray-900 bg-white">News</option>
                     <option value="alert" className="text-gray-900 bg-white">Alert</option>
