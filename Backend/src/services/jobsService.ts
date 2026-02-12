@@ -95,15 +95,17 @@ export const getJobsByAdmin = async () => {
 
 // ============ Job Operations (Public/User Read-Only) ============
 
-// User: Get all published jobs
+// User: Get all published jobs (excluding expired)
 export const getPublishedJobs = async () => {
   try {
     console.log('📍 Fetching published jobs from database...');
+    const today = new Date().toISOString().split('T')[0];
     const { data, error, status } = await supabaseAdmin
       .from('jobs')
       .select('*')
       .eq('status', 'published')
-      .order('created_at', { ascending: false });
+      .gte('apply_by_date', today) // Only show jobs where apply_by_date is today or later
+      .order('apply_by_date', { ascending: true });
 
     if (error) {
       console.error('❌ Supabase error fetching jobs:', {
@@ -127,11 +129,13 @@ export const getPublishedJobs = async () => {
 export const getPublishedJobById = async (id: string) => {
   try {
     console.log(`📍 Fetching published job with ID: ${id}`);
+    const today = new Date().toISOString().split('T')[0];
     const { data, error } = await supabaseAdmin
       .from('jobs')
       .select('*')
       .eq('id', id)
       .eq('status', 'published')
+      .gte('apply_by_date', today)
       .single();
 
     if (error) {
@@ -147,6 +151,40 @@ export const getPublishedJobById = async (id: string) => {
     return data;
   } catch (err: any) {
     console.error('❌ Exception in getPublishedJobById:', err);
+    throw err;
+  }
+};
+
+// Admin: Delete expired jobs
+export const cleanupExpiredJobs = async () => {
+  try {
+    console.log('🧹 Starting cleanup of expired jobs...');
+    const today = new Date().toISOString().split('T')[0];
+    
+    const { data, error: selectError } = await supabaseAdmin
+      .from('jobs')
+      .select('id')
+      .eq('status', 'published')
+      .lt('apply_by_date', today);
+
+    if (selectError) throw selectError;
+
+    if (data && data.length > 0) {
+      const ids = data.map(j => j.id);
+      const { error: deleteError } = await supabaseAdmin
+        .from('jobs')
+        .delete()
+        .in('id', ids);
+
+      if (deleteError) throw deleteError;
+      console.log(`✅ Cleaned up ${data.length} expired jobs`);
+      return { cleaned: data.length };
+    }
+
+    console.log('✅ No expired jobs to clean up');
+    return { cleaned: 0 };
+  } catch (err: any) {
+    console.error('❌ Error during job cleanup:', err);
     throw err;
   }
 };

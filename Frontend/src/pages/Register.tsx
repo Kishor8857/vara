@@ -1,9 +1,16 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Upload, ChevronRight, ChevronLeft, Check, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/store/authStore';
 import api from '@/utils/api';
+
+interface Admin {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
 
 interface FormData {
   // Step 1
@@ -13,6 +20,7 @@ interface FormData {
   bloodGroup: string;
   profilePhoto: File | null;
   varaWhatsappGroup: string;
+  assignedAdminId: string;
   
   // Step 2
   companyName: string;
@@ -55,6 +63,8 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [admins, setAdmins] = useState<Admin[]>([]);
+  const [loadingAdmins, setLoadingAdmins] = useState(true);
   
   const [formData, setFormData] = useState<FormData>({
     // Step 1
@@ -64,6 +74,7 @@ export default function Register() {
     bloodGroup: '',
     profilePhoto: null,
     varaWhatsappGroup: '',
+    assignedAdminId: '',
     
     // Step 2
     companyName: '',
@@ -98,6 +109,26 @@ export default function Register() {
     proceedWithMembershipFee: '',
     message: '',
   });
+
+  // Fetch admins on mount
+  useEffect(() => {
+    const fetchAdmins = async () => {
+      try {
+        setLoadingAdmins(true);
+        const response = await api.get('/public/admins');
+        if (response.data.success) {
+          setAdmins(response.data.data || []);
+          console.log('✅ Admins loaded:', response.data.data.length);
+        }
+      } catch (error: any) {
+        console.error('❌ Failed to fetch admins:', error);
+        toast.error('Failed to load admins');
+      } finally {
+        setLoadingAdmins(false);
+      }
+    };
+    fetchAdmins();
+  }, []);
 
   const skillsetOptions = [
     'Graphic Design',
@@ -195,6 +226,10 @@ export default function Register() {
           toast.error('Please specify if you are part of VARA WhatsApp group');
           return false;
         }
+        if (!formData.assignedAdminId) {
+          toast.error('Please select an admin');
+          return false;
+        }
         return true;
 
       case 2:
@@ -231,6 +266,15 @@ export default function Register() {
       case 3:
         if (formData.skillsets.length === 0) {
           toast.error('Please select at least one skillset');
+          return false;
+        }
+        if (!formData.portfolioLink.trim()) {
+          toast.error('Please provide your portfolio link');
+          return false;
+        }
+        const urlPattern = /^https?:\/\/.+/i;
+        if (!urlPattern.test(formData.portfolioLink.trim())) {
+          toast.error('Please enter a valid portfolio URL (must start with http:// or https://)');
           return false;
         }
         return true;
@@ -597,6 +641,30 @@ export default function Register() {
                       <option value="No">No</option>
                     </select>
                   </div>
+
+                  {/* Admin Assignment */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Select Admin <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      name="assignedAdminId"
+                      value={formData.assignedAdminId}
+                      onChange={handleInputChange}
+                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      disabled={loadingAdmins}
+                    >
+                      <option value="">Select Admin</option>
+                      {admins.map(admin => (
+                        <option key={admin.id} value={admin.id}>
+                          {admin.name} ({admin.role === 'superadmin' ? 'Super Admin' : 'Admin'})
+                        </option>
+                      ))}
+                    </select>
+                    {loadingAdmins && (
+                      <p className="text-xs text-gray-500 mt-1">Loading admins...</p>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -772,7 +840,7 @@ export default function Register() {
                   {/* Portfolio Link */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Portfolio Link
+                      Portfolio Link<span className="text-red-500 ml-1">*</span>
                     </label>
                     <input
                       type="url"
@@ -781,8 +849,9 @@ export default function Register() {
                       onChange={handleInputChange}
                       placeholder="https://behance.net/yourportfolio or Google Drive link"
                       className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      required
                     />
-                    <p className="text-xs text-gray-500 mt-1">Behance, Google Drive, Website, etc.</p>
+                    <p className="text-xs text-gray-500 mt-1">Required: Behance, Google Drive, Website, etc. Must start with http:// or https://</p>
                   </div>
                 </div>
               )}
@@ -898,24 +967,14 @@ export default function Register() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Contact Number <span className="text-red-500">*</span>
                     </label>
-                    <div className="grid grid-cols-3 gap-3">
-                      <select
-                        name="countryCode"
-                        value={formData.countryCode}
-                        onChange={handleInputChange}
-                        className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
-                      >
-                        <option value="+971">+971</option>
-                      </select>
-                      <input
-                        type="tel"
-                        name="contactNumber"
-                        value={formData.contactNumber}
-                        onChange={handleInputChange}
-                        placeholder="50 123 4567"
-                        className="col-span-2 h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
-                      />
-                    </div>
+                    <input
+                      type="tel"
+                      name="contactNumber"
+                      value={formData.contactNumber}
+                      onChange={handleInputChange}
+                      placeholder="50 123 4567"
+                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                    />
                   </div>
 
                   {/* WhatsApp Number */}
@@ -923,24 +982,14 @@ export default function Register() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       WhatsApp Number <span className="text-red-500">*</span>
                     </label>
-                    <div className="grid grid-cols-3 gap-3">
-                      <select
-                        name="whatsappCountryCode"
-                        value={formData.whatsappCountryCode}
-                        onChange={handleInputChange}
-                        className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
-                      >
-                        <option value="+971">+971</option>
-                      </select>
-                      <input
-                        type="tel"
-                        name="whatsappNumber"
-                        value={formData.whatsappNumber}
-                        onChange={handleInputChange}
-                        placeholder="50 123 4567"
-                        className="col-span-2 h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
-                      />
-                    </div>
+                    <input
+                      type="tel"
+                      name="whatsappNumber"
+                      value={formData.whatsappNumber}
+                      onChange={handleInputChange}
+                      placeholder="50 123 4567"
+                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                    />
                   </div>
 
                   {/* Email */}

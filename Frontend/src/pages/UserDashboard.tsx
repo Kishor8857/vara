@@ -202,16 +202,9 @@ const calculateDaysUntilExpiry = () => {
   return daysDiff;
 };
 
-// Profile completion calculation
-const calculateProfileCompletion = () => {
-  const fields = [mockUser.fullName, mockUser.email, mockUser.contactNumber, mockUser.areaName, mockUser.memberSince];
-  const filled = fields.filter(f => f && f.length > 0).length;
-  return (filled / fields.length) * 100;
-};
-
 export default function UserDashboard() {
   const navigate = useNavigate();
-  const { logout } = useAuthStore();
+  const { user: authUser, logout } = useAuthStore();
   const [activeSection, setActiveSection] = useState('profile');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -228,29 +221,74 @@ export default function UserDashboard() {
   const [announcements, setAnnouncements] = useState<Announcement[]>(mockAnnouncements);
   const [jobs, setJobs] = useState<Job[]>(mockJobs);
 
+  // Profile completion calculation
+  const calculateProfileCompletion = () => {
+    const fields = [userProfile.fullName, userProfile.email, userProfile.contactNumber, userProfile.areaName, userProfile.memberSince];
+    const filled = fields.filter(f => f && f.length > 0).length;
+    return (filled / fields.length) * 100;
+  };
+
   // Calculate membership expiry
   const membershipProgress = calculateMembershipProgress();
   const daysUntilExpiry = calculateDaysUntilExpiry();
+  const profileCompletion = calculateProfileCompletion();
 
   // Fetch data from API
   const fetchUserData = useCallback(async () => {
     try {
       setIsLoading(true);
       
-      const [profileRes, eventsRes, announcementsRes, jobsRes] = await Promise.allSettled([
-        authAPI.getProfile(),
+      // If member profile is available from auth store, use it
+      if (authUser?.memberProfile) {
+        const memberProfile = authUser.memberProfile;
+        setUserProfile({
+          fullName: memberProfile.full_name || '',
+          gender: memberProfile.gender || '',
+          ageCategory: memberProfile.age_category || '',
+          bloodGroup: memberProfile.blood_group || '',
+          varaWhatsappGroup: memberProfile.vara_whatsapp_group ? 'yes' : 'no',
+          companyName: memberProfile.company_name || '',
+          jobTitle: memberProfile.job_title || '',
+          visaStatus: memberProfile.visa_status || '',
+          yearsInUAE: memberProfile.years_in_uae?.toString() || '',
+          monthsInUAE: memberProfile.months_in_uae?.toString() || '',
+          totalIndustryExperience: memberProfile.total_industry_experience || '',
+          primaryAreaOfWork: memberProfile.primary_area_of_work || '',
+          skillsets: memberProfile.skillsets || [],
+          portfolioLink: memberProfile.portfolio_link || '',
+          interestedInVolunteering: memberProfile.interested_in_volunteering ? 'yes' : 'no',
+          volunteeringAreas: memberProfile.volunteering_areas || [],
+          country: memberProfile.country || '',
+          emirate: memberProfile.emirate || '',
+          areaName: memberProfile.area_name || '',
+          contactNumber: memberProfile.contact_number || '',
+          whatsappNumber: memberProfile.whatsapp_number || '',
+          email: memberProfile.email || authUser.email || '',
+          keralaDistrict: memberProfile.kerala_district || '',
+          proceedWithMembershipFee: memberProfile.proceed_with_membership_fee ? 'yes' : 'no',
+          memberSince: memberProfile.created_at || '',
+          avatarUrl: memberProfile.profile_photo || '',
+        });
+
+        // Set membership from member profile
+        if (memberProfile.memberships && memberProfile.memberships.length > 0) {
+          const activeMembership = memberProfile.memberships[0];
+          setMembership({
+            id: activeMembership.id,
+            status: activeMembership.status,
+            memberSince: activeMembership.joined_date,
+            expiryDate: activeMembership.expiry_date,
+            type: activeMembership.membership_types?.name || 'Standard',
+          });
+        }
+      }
+      
+      // Fetch events, announcements, and jobs in parallel
+      const [eventsRes, announcementsRes, jobsRes] = await Promise.allSettled([
         eventsAPI.getAll({ status: 'published' }),
         eventsAPI.getAnnouncements(),
         jobsAPI.getAll({ status: 'published' }),
       ]);
-
-      // Update profile
-      if (profileRes.status === 'fulfilled' && profileRes.value.data?.data) {
-        setUserProfile(profileRes.value.data.data);
-        if (profileRes.value.data.data.membership) {
-          setMembership(profileRes.value.data.data.membership);
-        }
-      }
 
       // Update events
       if (eventsRes.status === 'fulfilled' && eventsRes.value.data?.data) {
@@ -271,7 +309,7 @@ export default function UserDashboard() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [authUser]);
 
   useEffect(() => {
     fetchUserData();
@@ -286,8 +324,6 @@ export default function UserDashboard() {
     const date = new Date(dateStr);
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
-
-  const profileCompletion = calculateProfileCompletion();
 
   // Loading skeleton with premium animation
   if (isLoading) {
@@ -393,11 +429,11 @@ export default function UserDashboard() {
           <div className="flex items-center gap-3">
             <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${isDarkMode ? 'bg-gradient-to-br from-violet-500/30 to-cyan-500/30 ring-1 ring-white/10' : 'bg-gray-900'}`}>
               <span className={`text-sm font-semibold ${isDarkMode ? 'text-white' : 'text-white'}`}>
-                {mockUser.fullName.split(' ').map(n => n[0]).join('')}
+                {userProfile.fullName.split(' ').map(n => n[0]).join('')}
               </span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className={`text-sm font-medium truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{mockUser.fullName}</p>
+              <p className={`text-sm font-medium truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{userProfile.fullName}</p>
               <p className={`text-xs truncate ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{mockMembership.type} Member</p>
             </div>
           </div>
@@ -522,10 +558,10 @@ export default function UserDashboard() {
             </button>
           </div>
           <div className="p-2 max-h-80 overflow-y-auto">
-            {mockAnnouncements.map((item) => (
+            {announcements.map((item) => (
               <div key={item.id} className={`p-3 rounded-xl mb-1 transition-colors cursor-pointer ${isDarkMode ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
                 <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{item.title}</p>
-                <p className={`text-xs mt-1 line-clamp-2 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{item.content}</p>
+                <p className={`text-xs mt-1 line-clamp-2 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{item.message}</p>
               </div>
             ))}
           </div>
@@ -539,7 +575,7 @@ export default function UserDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
-                Welcome back, {mockUser.fullName.split(' ')[0]}
+                Welcome back, {userProfile.fullName.split(' ')[0]}
                 <Sparkles className="inline-block w-6 h-6 ml-2 text-white/40" />
               </h1>
               <p className={`mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>
@@ -574,7 +610,7 @@ export default function UserDashboard() {
         <div className="dashboard-grid">
           {[
             { icon: Award, label: 'Status', value: 'Active', accent: 'from-emerald-500/20 to-emerald-600/5', iconBg: 'bg-emerald-500/15', iconColor: 'text-emerald-400', shadow: 'shadow-emerald-500/10' },
-            { icon: Calendar, label: 'Events', value: `${mockEvents.length} Upcoming`, accent: 'from-blue-500/20 to-blue-600/5', iconBg: 'bg-blue-500/15', iconColor: 'text-blue-400', shadow: 'shadow-blue-500/10' },
+            { icon: Calendar, label: 'Events', value: `${events.length} Upcoming`, accent: 'from-blue-500/20 to-blue-600/5', iconBg: 'bg-blue-500/15', iconColor: 'text-blue-400', shadow: 'shadow-blue-500/10' },
             { icon: Users, label: 'Member Since', value: 'Jan 2023', accent: 'from-violet-500/20 to-violet-600/5', iconBg: 'bg-violet-500/15', iconColor: 'text-violet-400', shadow: 'shadow-violet-500/10' },
             { icon: Star, label: 'Plan', value: mockMembership.type, accent: 'from-amber-500/20 to-amber-600/5', iconBg: 'bg-amber-500/15', iconColor: 'text-amber-400', shadow: 'shadow-amber-500/10' },
           ].map((stat, index) => (
@@ -617,14 +653,14 @@ export default function UserDashboard() {
                 <div className="flex items-center gap-6">
                   <div className={`relative w-20 h-20 rounded-2xl flex items-center justify-center overflow-hidden group shadow-2xl ${isDarkMode ? 'bg-gradient-to-br from-violet-500/50 to-cyan-500/50 ring-2 ring-white/20 shadow-violet-500/30' : 'bg-gradient-to-br from-gray-800 to-gray-900'}`}>
                     <span className="text-white text-2xl font-bold drop-shadow-lg">
-                      {mockUser.fullName.split(' ').map(n => n[0]).join('')}
+                      {userProfile.fullName.split(' ').map(n => n[0]).join('')}
                     </span>
                     <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
                       <Eye className="w-5 h-5 text-white" />
                     </div>
                   </div>
                   <div>
-                    <h3 className={`text-xl font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{mockUser.fullName}</h3>
+                    <h3 className={`text-xl font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{userProfile.fullName}</h3>
                     <div className="flex items-center gap-3 mt-2">
                       <span className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>{mockMembership.type} Member</span>
                       <span className={`px-2.5 py-1 text-xs font-semibold rounded-full shadow-lg ${isDarkMode ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 shadow-emerald-500/20' : 'bg-green-100 text-green-700'}`}>
@@ -640,10 +676,10 @@ export default function UserDashboard() {
                 <h3 className={`text-lg font-semibold mb-4 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Personal Information</h3>
                 <div className="dashboard-grid-2 mb-6">
                   {[
-                    { icon: User, label: 'Gender', value: mockUser.gender, iconBg: 'bg-blue-500/15', iconColor: 'text-blue-400' },
-                    { icon: Calendar, label: 'Age Category', value: mockUser.ageCategory, iconBg: 'bg-purple-500/15', iconColor: 'text-purple-400' },
-                    { icon: Activity, label: 'Blood Group', value: mockUser.bloodGroup, iconBg: 'bg-red-500/15', iconColor: 'text-red-400' },
-                    { icon: MessageCircle, label: 'VARA WhatsApp Group', value: mockUser.varaWhatsappGroup, iconBg: 'bg-green-500/15', iconColor: 'text-green-400' },
+                    { icon: User, label: 'Gender', value: userProfile.gender, iconBg: 'bg-blue-500/15', iconColor: 'text-blue-400' },
+                    { icon: Calendar, label: 'Age Category', value: userProfile.ageCategory, iconBg: 'bg-purple-500/15', iconColor: 'text-purple-400' },
+                    { icon: Activity, label: 'Blood Group', value: userProfile.bloodGroup, iconBg: 'bg-red-500/15', iconColor: 'text-red-400' },
+                    { icon: MessageCircle, label: 'VARA WhatsApp Group', value: userProfile.varaWhatsappGroup, iconBg: 'bg-green-500/15', iconColor: 'text-green-400' },
                   ].map((item, index) => (
                     <div 
                       key={index}
@@ -663,12 +699,12 @@ export default function UserDashboard() {
                 <h3 className={`text-lg font-semibold mb-4 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Professional Information</h3>
                 <div className="dashboard-grid-2 mb-6">
                   {[
-                    { icon: Briefcase, label: 'Company Name', value: mockUser.companyName, iconBg: 'bg-indigo-500/15', iconColor: 'text-indigo-400' },
-                    { icon: Award, label: 'Job Title', value: mockUser.jobTitle, iconBg: 'bg-amber-500/15', iconColor: 'text-amber-400' },
-                    { icon: FileText, label: 'Visa Status', value: mockUser.visaStatus, iconBg: 'bg-cyan-500/15', iconColor: 'text-cyan-400' },
-                    { icon: Clock, label: 'Time in UAE', value: `${mockUser.yearsInUAE} years ${mockUser.monthsInUAE} months`, iconBg: 'bg-teal-500/15', iconColor: 'text-teal-400' },
-                    { icon: TrendingUp, label: 'Industry Experience', value: mockUser.totalIndustryExperience, iconBg: 'bg-orange-500/15', iconColor: 'text-orange-400' },
-                    { icon: Layers, label: 'Primary Area of Work', value: mockUser.primaryAreaOfWork, iconBg: 'bg-pink-500/15', iconColor: 'text-pink-400' },
+                    { icon: Briefcase, label: 'Company Name', value: userProfile.companyName, iconBg: 'bg-indigo-500/15', iconColor: 'text-indigo-400' },
+                    { icon: Award, label: 'Job Title', value: userProfile.jobTitle, iconBg: 'bg-amber-500/15', iconColor: 'text-amber-400' },
+                    { icon: FileText, label: 'Visa Status', value: userProfile.visaStatus, iconBg: 'bg-cyan-500/15', iconColor: 'text-cyan-400' },
+                    { icon: Clock, label: 'Time in UAE', value: `${userProfile.yearsInUAE} years ${userProfile.monthsInUAE} months`, iconBg: 'bg-teal-500/15', iconColor: 'text-teal-400' },
+                    { icon: TrendingUp, label: 'Industry Experience', value: userProfile.totalIndustryExperience, iconBg: 'bg-orange-500/15', iconColor: 'text-orange-400' },
+                    { icon: Layers, label: 'Primary Area of Work', value: userProfile.primaryAreaOfWork, iconBg: 'bg-pink-500/15', iconColor: 'text-pink-400' },
                   ].map((item, index) => (
                     <div 
                       key={index}
@@ -690,18 +726,18 @@ export default function UserDashboard() {
                   <div className={`p-5 rounded-xl border ${isDarkMode ? 'border-white/[0.06] bg-white/[0.02]' : 'border-gray-100 bg-gray-50'}`}>
                     <p className={`text-[11px] font-medium uppercase tracking-wider mb-3 ${isDarkMode ? 'text-white/35' : 'text-gray-500'}`}>Skillsets</p>
                     <div className="flex flex-wrap gap-2">
-                      {mockUser.skillsets.map((skill, index) => (
+                      {userProfile.skillsets.map((skill, index) => (
                         <span key={index} className={`px-3 py-1.5 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-violet-500/15 text-violet-400' : 'bg-violet-100 text-violet-700'}`}>
                           {skill}
                         </span>
                       ))}
                     </div>
                   </div>
-                  {mockUser.portfolioLink && (
+                  {userProfile.portfolioLink && (
                     <div className={`mt-4 p-5 rounded-xl border ${isDarkMode ? 'border-white/[0.06] bg-white/[0.02]' : 'border-gray-100 bg-gray-50'}`}>
                       <p className={`text-[11px] font-medium uppercase tracking-wider mb-2 ${isDarkMode ? 'text-white/35' : 'text-gray-500'}`}>Portfolio Link</p>
-                      <a href={mockUser.portfolioLink} target="_blank" rel="noopener noreferrer" className={`text-sm font-medium ${isDarkMode ? 'text-cyan-400 hover:text-cyan-300' : 'text-blue-600 hover:text-blue-700'}`}>
-                        {mockUser.portfolioLink}
+                      <a href={userProfile.portfolioLink} target="_blank" rel="noopener noreferrer" className={`text-sm font-medium ${isDarkMode ? 'text-cyan-400 hover:text-cyan-300' : 'text-blue-600 hover:text-blue-700'}`}>
+                        {userProfile.portfolioLink}
                       </a>
                     </div>
                   )}
@@ -710,12 +746,12 @@ export default function UserDashboard() {
                 <h3 className={`text-lg font-semibold mb-4 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Contact Information</h3>
                 <div className="dashboard-grid-2 mb-6">
                   {[
-                    { icon: Mail, label: 'Email Address', value: mockUser.email, iconBg: 'bg-blue-500/15', iconColor: 'text-blue-400' },
-                    { icon: Phone, label: 'Contact Number', value: mockUser.contactNumber, iconBg: 'bg-emerald-500/15', iconColor: 'text-emerald-400' },
-                    { icon: MessageCircle, label: 'WhatsApp Number', value: mockUser.whatsappNumber, iconBg: 'bg-green-500/15', iconColor: 'text-green-400' },
-                    { icon: MapPin, label: 'Location', value: `${mockUser.areaName}, ${mockUser.emirate}, ${mockUser.country}`, iconBg: 'bg-rose-500/15', iconColor: 'text-rose-400' },
-                    { icon: Globe, label: 'Kerala District', value: mockUser.keralaDistrict, iconBg: 'bg-indigo-500/15', iconColor: 'text-indigo-400' },
-                    { icon: Clock, label: 'Member Since', value: mockUser.memberSince, iconBg: 'bg-violet-500/15', iconColor: 'text-violet-400' },
+                    { icon: Mail, label: 'Email Address', value: userProfile.email, iconBg: 'bg-blue-500/15', iconColor: 'text-blue-400' },
+                    { icon: Phone, label: 'Contact Number', value: userProfile.contactNumber, iconBg: 'bg-emerald-500/15', iconColor: 'text-emerald-400' },
+                    { icon: MessageCircle, label: 'WhatsApp Number', value: userProfile.whatsappNumber, iconBg: 'bg-green-500/15', iconColor: 'text-green-400' },
+                    { icon: MapPin, label: 'Location', value: `${userProfile.areaName}, ${userProfile.emirate}, ${userProfile.country}`, iconBg: 'bg-rose-500/15', iconColor: 'text-rose-400' },
+                    { icon: Globe, label: 'Kerala District', value: userProfile.keralaDistrict, iconBg: 'bg-indigo-500/15', iconColor: 'text-indigo-400' },
+                    { icon: Clock, label: 'Member Since', value: userProfile.memberSince, iconBg: 'bg-violet-500/15', iconColor: 'text-violet-400' },
                   ].map((item, index) => (
                     <div 
                       key={index}
@@ -736,13 +772,13 @@ export default function UserDashboard() {
                 <div className="dashboard-grid-2">
                   <div className={`p-5 rounded-xl border ${isDarkMode ? 'border-white/[0.06] bg-white/[0.02]' : 'border-gray-100 bg-gray-50'}`}>
                     <p className={`text-[11px] font-medium uppercase tracking-wider mb-2 ${isDarkMode ? 'text-white/35' : 'text-gray-500'}`}>Interested in Volunteering</p>
-                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white/90' : 'text-gray-900'}`}>{mockUser.interestedInVolunteering}</p>
+                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white/90' : 'text-gray-900'}`}>{userProfile.interestedInVolunteering}</p>
                   </div>
-                  {mockUser.volunteeringAreas.length > 0 && (
+                  {userProfile.volunteeringAreas.length > 0 && (
                     <div className={`p-5 rounded-xl border ${isDarkMode ? 'border-white/[0.06] bg-white/[0.02]' : 'border-gray-100 bg-gray-50'}`}>
                       <p className={`text-[11px] font-medium uppercase tracking-wider mb-3 ${isDarkMode ? 'text-white/35' : 'text-gray-500'}`}>Volunteering Areas</p>
                       <div className="flex flex-wrap gap-2">
-                        {mockUser.volunteeringAreas.map((area, index) => (
+                        {userProfile.volunteeringAreas.map((area, index) => (
                           <span key={index} className={`px-3 py-1.5 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-100 text-emerald-700'}`}>
                             {area}
                           </span>
@@ -960,10 +996,10 @@ export default function UserDashboard() {
                 <h3 className={`text-base font-semibold mb-5 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Member Information</h3>
                 <div className="space-y-1">
                   {[
-                    { icon: User, label: 'Full Name', value: mockUser.fullName, iconColor: 'text-violet-400' },
-                    { icon: Mail, label: 'Email', value: mockUser.email, iconColor: 'text-blue-400' },
-                    { icon: Phone, label: 'Contact Number', value: mockUser.contactNumber, iconColor: 'text-emerald-400' },
-                    { icon: MapPin, label: 'Location', value: `${mockUser.areaName}, ${mockUser.emirate}`, iconColor: 'text-rose-400' },
+                    { icon: User, label: 'Full Name', value: userProfile.fullName, iconColor: 'text-violet-400' },
+                    { icon: Mail, label: 'Email', value: userProfile.email, iconColor: 'text-blue-400' },
+                    { icon: Phone, label: 'Contact Number', value: userProfile.contactNumber, iconColor: 'text-emerald-400' },
+                    { icon: MapPin, label: 'Location', value: `${userProfile.areaName}, ${userProfile.emirate}`, iconColor: 'text-rose-400' },
                   ].map((item, index) => (
                     <div 
                       key={index}
@@ -993,7 +1029,7 @@ export default function UserDashboard() {
             </div>
 
             <div className={`dashboard-grid-2 max-h-[650px] overflow-y-auto pr-2 pb-2 scrollbar-thin ${isDarkMode ? 'scrollbar-thumb-white/10 scrollbar-track-transparent' : 'scrollbar-thumb-gray-300 scrollbar-track-gray-100'}`}>
-              {mockEvents.map((event, index) => (
+              {events.map((event, index) => (
                 <div 
                   key={event.id} 
                   className={`group rounded-2xl border overflow-hidden transition-all duration-500 hover:scale-[1.02] hover:-translate-y-1 cursor-pointer shadow-lg ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-cyan-500/40 hover:bg-cyan-500/5 shadow-black/20 hover:shadow-cyan-500/10' : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-xl'}`}
@@ -1055,7 +1091,7 @@ export default function UserDashboard() {
               ))}
             </div>
 
-            {mockEvents.length === 0 && (
+            {events.length === 0 && (
               <div className={`rounded-2xl border p-12 text-center ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-white border-gray-200'}`}>
                 <Calendar className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-white/15' : 'text-gray-300'}`} />
                 <p className={isDarkMode ? 'text-white/45' : 'text-gray-500'}>No upcoming events at the moment.</p>
@@ -1075,7 +1111,7 @@ export default function UserDashboard() {
             </div>
 
             <div className={`dashboard-stack-md max-h-[650px] overflow-y-auto pr-2 pb-2 scrollbar-thin ${isDarkMode ? 'scrollbar-thumb-white/10 scrollbar-track-transparent' : 'scrollbar-thumb-gray-300 scrollbar-track-gray-100'}`}>
-              {mockAnnouncements.map((announcement, index) => {
+              {announcements.map((announcement, index) => {
                 const priorityStyles = {
                   high: { border: 'border-l-rose-500', glow: 'hover:shadow-rose-500/15', icon: 'text-rose-400' },
                   medium: { border: 'border-l-amber-500', glow: 'hover:shadow-amber-500/15', icon: 'text-amber-400' },
@@ -1106,7 +1142,7 @@ export default function UserDashboard() {
               })}
             </div>
 
-            {mockAnnouncements.length === 0 && (
+            {announcements.length === 0 && (
               <div className={`rounded-2xl border p-12 text-center ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-white border-gray-200'}`}>
                 <Bell className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-white/15' : 'text-gray-300'}`} />
                 <p className={isDarkMode ? 'text-white/45' : 'text-gray-500'}>No announcements at the moment.</p>
@@ -1126,7 +1162,7 @@ export default function UserDashboard() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {mockJobs.map((job, index) => (
+              {jobs.map((job, index) => (
                 <div 
                   key={job.id}
                   className={`group rounded-2xl border p-6 transition-all duration-500 hover:scale-[1.02] hover:-translate-y-1 shadow-lg ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] hover:border-white/15 hover:shadow-xl hover:shadow-violet-500/10' : 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-md'}`}
@@ -1197,7 +1233,7 @@ export default function UserDashboard() {
               ))}
             </div>
 
-            {mockJobs.length === 0 && (
+            {jobs.length === 0 && (
               <div className={`rounded-2xl border p-12 text-center ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-white border-gray-200'}`}>
                 <Briefcase className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-white/15' : 'text-gray-300'}`} />
                 <p className={isDarkMode ? 'text-white/45' : 'text-gray-500'}>No job openings at the moment.</p>
@@ -1430,7 +1466,7 @@ export default function UserDashboard() {
                       </div>
                     </div>
                     <div className="mt-3">
-                      <p className="text-white text-lg font-bold">{mockUser.fullName.toUpperCase()}</p>
+                      <p className="text-white text-lg font-bold">{userProfile.fullName.toUpperCase()}</p>
                       <p className="text-[#4A9FFF] text-xs uppercase tracking-wider">FOUNDER & CHAIRMAN OF VARA UAE</p>
                     </div>
                   </div>

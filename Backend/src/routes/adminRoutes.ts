@@ -3,6 +3,7 @@ import { authenticateToken } from '../middleware/auth';
 import * as adminService from '../services/adminService';
 import * as eventsService from '../services/eventsService';
 import * as jobsService from '../services/jobsService';
+import { supabaseAdmin } from '../config/supabase';
 
 const router = Router();
 
@@ -415,6 +416,23 @@ router.post('/announcements', authenticateToken, async (req: Request, res: Respo
     }
 
     const userId = req.user?.userId;
+
+    // Only superadmins can create published announcements directly
+    if (status === 'published') {
+      const { data: user, error: userError } = await supabaseAdmin
+        .from('users')
+        .select('role')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user || user.role !== 'superadmin') {
+        return res.status(403).json({ 
+          success: false, 
+          message: 'Only superadmins can create published announcements. Announcements are created as drafts and can be published by superadmins later.' 
+        });
+      }
+    }
+
     const announcement = await adminService.createAnnouncement({
         title,
         message,
@@ -460,6 +478,23 @@ router.put('/announcements/:id', authenticateToken, async (req: Request, res: Re
       return res.status(400).json({ success: false, message: 'Status must be draft or published' });
     }
 
+    // Check if trying to publish - only superadmins allowed
+    if (updates.status === 'published') {
+      const userId = req.user?.userId;
+      const { data: user, error: userError } = await supabaseAdmin
+        .from('users')
+        .select('role')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user || user.role !== 'superadmin') {
+        return res.status(403).json({ 
+          success: false, 
+          message: 'Only superadmins can publish announcements' 
+        });
+      }
+    }
+
     const announcement = await adminService.updateAnnouncement(id, updates);
     res.json({ success: true, data: announcement });
   } catch (error: any) {
@@ -484,6 +519,7 @@ router.delete('/announcements/:id', authenticateToken, async (req: Request, res:
 router.post('/events', authenticateToken, async (req: Request, res: Response) => {
   try {
     const { title, description, date, time, location, registration_link, status, category, max_participants, banner_image, type } = req.body;
+    const userId = req.user?.userId;
 
     // Validate required fields
     if (!title || !date || !time || !location) {
@@ -495,7 +531,22 @@ router.post('/events', authenticateToken, async (req: Request, res: Response) =>
       return res.status(400).json({ success: false, message: 'Status must be draft or published' });
     }
 
-    const userId = req.user?.userId;
+    // Only superadmins can create published events directly
+    if (status === 'published') {
+      const { data: user, error: userError } = await supabaseAdmin
+        .from('users')
+        .select('role')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user || user.role !== 'superadmin') {
+        return res.status(403).json({ 
+          success: false, 
+          message: 'Only superadmins can create published events. Events are created as drafts and can be published by superadmins later.' 
+        });
+      }
+    }
+
     const event = await eventsService.createEvent({
       title,
       description,
@@ -538,10 +589,27 @@ router.put('/events/:id', authenticateToken, async (req: Request, res: Response)
   try {
     const { id } = req.params;
     const updates = req.body;
+    const userId = req.user?.userId;
 
     // Validate status if provided
     if (updates.status && !['draft', 'published'].includes(updates.status)) {
       return res.status(400).json({ success: false, message: 'Status must be draft or published' });
+    }
+
+    // Check if trying to publish - only superadmins allowed
+    if (updates.status === 'published') {
+      const { data: user, error: userError } = await supabaseAdmin
+        .from('users')
+        .select('role')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user || user.role !== 'superadmin') {
+        return res.status(403).json({ 
+          success: false, 
+          message: 'Only superadmins can publish events' 
+        });
+      }
     }
 
     const event = await eventsService.updateEvent(id, updates);
@@ -592,6 +660,23 @@ router.post('/jobs', authenticateToken, async (req: Request, res: Response) => {
     }
 
     const userId = req.user?.userId;
+
+    // Only superadmins can create published jobs directly
+    if (status === 'published') {
+      const { data: user, error: userError } = await supabaseAdmin
+        .from('users')
+        .select('role')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user || user.role !== 'superadmin') {
+        return res.status(403).json({ 
+          success: false, 
+          message: 'Only superadmins can create published jobs. Jobs are created as drafts and can be published by superadmins later.' 
+        });
+      }
+    }
+
     const job = await jobsService.createJob({
       job_title,
       description,
@@ -655,6 +740,23 @@ router.put('/jobs/:id', authenticateToken, async (req: Request, res: Response) =
       return res.status(400).json({ success: false, message: 'Status must be draft or published' });
     }
 
+    // Check if trying to publish - only superadmins allowed
+    if (updates.status === 'published') {
+      const userId = req.user?.userId;
+      const { data: user, error: userError } = await supabaseAdmin
+        .from('users')
+        .select('role')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user || user.role !== 'superadmin') {
+        return res.status(403).json({ 
+          success: false, 
+          message: 'Only superadmins can publish jobs' 
+        });
+      }
+    }
+
     const job = await jobsService.updateJob(id, updates);
     res.json({ success: true, data: job });
   } catch (error: any) {
@@ -668,6 +770,92 @@ router.delete('/jobs/:id', authenticateToken, async (req: Request, res: Response
     const { id } = req.params;
     await jobsService.deleteJob(id);
     res.json({ success: true, message: 'Job deleted successfully' });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ============ Cleanup Expired Content ============
+
+// POST: Cleanup expired events (superadmin only)
+router.post('/cleanup/events', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    const { data: user, error: userError } = await supabaseAdmin
+      .from('users')
+      .select('role')
+      .eq('id', userId)
+      .single();
+
+    if (userError || !user || user.role !== 'superadmin') {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Only superadmins can trigger cleanup' 
+      });
+    }
+
+    const result = await eventsService.cleanupExpiredEvents();
+    res.json({ 
+      success: true, 
+      message: `Cleaned up ${result.cleaned} expired events`,
+      data: result 
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// POST: Cleanup expired announcements (superadmin only)
+router.post('/cleanup/announcements', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    const { data: user, error: userError } = await supabaseAdmin
+      .from('users')
+      .select('role')
+      .eq('id', userId)
+      .single();
+
+    if (userError || !user || user.role !== 'superadmin') {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Only superadmins can trigger cleanup' 
+      });
+    }
+
+    const result = await adminService.cleanupExpiredAnnouncements();
+    res.json({ 
+      success: true, 
+      message: `Cleaned up ${result.cleaned} expired announcements`,
+      data: result 
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// POST: Cleanup expired jobs (superadmin only)
+router.post('/cleanup/jobs', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    const { data: user, error: userError } = await supabaseAdmin
+      .from('users')
+      .select('role')
+      .eq('id', userId)
+      .single();
+
+    if (userError || !user || user.role !== 'superadmin') {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Only superadmins can trigger cleanup' 
+      });
+    }
+
+    const result = await jobsService.cleanupExpiredJobs();
+    res.json({ 
+      success: true, 
+      message: `Cleaned up ${result.cleaned} expired jobs`,
+      data: result 
+    });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });
   }

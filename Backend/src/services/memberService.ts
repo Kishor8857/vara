@@ -51,14 +51,19 @@ export interface Membership {
 }
 
 // Get all members with their membership info
-export const getAllMembers = async () => {
+// Now supports admin filtering
+export const getAllMembers = async (adminUserId?: string, adminRole?: string) => {
   console.log('\n🔍 === FETCHING MEMBER PROFILES FROM DATABASE ===');
-  const { data, error } = await supabaseAdmin
+  console.log('Admin User ID:', adminUserId);
+  console.log('Admin Role:', adminRole);
+  
+  let query = supabaseAdmin
     .from('member_profiles')
     .select(`
       id,
       member_id,
       user_id,
+      assigned_admin_id,
       full_name,
       gender,
       age_category,
@@ -87,9 +92,34 @@ export const getAllMembers = async () => {
       proceed_with_membership_fee,
       message,
       created_at,
-      updated_at
-    `)
-    .order('created_at', { ascending: false });
+      updated_at,
+      memberships (
+        id,
+        status,
+        joined_date,
+        expiry_date,
+        membership_types (
+          name,
+          category
+        )
+      ),
+      assigned_admin:users!assigned_admin_id (
+        id,
+        name,
+        email
+      )
+    `);
+  
+  // Regular admins only see members assigned to them
+  if (adminUserId && adminRole === 'admin') {
+    query = query.eq('assigned_admin_id', adminUserId);
+    console.log('🔒 Filtering members by assigned_admin_id:', adminUserId);
+  }
+  // Superadmins see all members (no filter)
+  
+  query = query.order('created_at', { ascending: false });
+  
+  const { data, error } = await query;
 
   if (error) {
     console.error('❌ Error fetching members from database:', error);

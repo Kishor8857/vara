@@ -58,4 +58,29 @@ router.get('/announcements/:id', async (req: Request, res: Response) => {
   }
 });
 
+// GET: Get all admins (for registration dropdown)
+router.get('/admins', async (req: Request, res: Response) => {
+  try {
+    console.log('🔎 GET /api/public/admins - Fetching all admins');
+    const admins = await adminService.getAllAdmins();
+    console.log(`✅ Admins fetch successful: ${admins?.length || 0} admins returned`);
+    res.json({ 
+      success: true, 
+      data: admins,
+      count: admins?.length || 0
+    });
+  } catch (error: any) {
+    console.error('❌ Error in GET /api/public/admins:', {
+      message: error.message,
+      error: error.toString(),
+      stack: error.stack,
+    });
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to fetch admins',
+      error: process.env.NODE_ENV === 'development' ? error.message : 'Internal Server Error'
+    });
+  }
+});
+
 export default router;

@@ -97,14 +97,19 @@ export const getEventsByAdmin = async () => {
 
 // ============ Event Operations (Public/User Read-Only) ============
 
-// User: Get published events only
+// User: Get published events only (excluding expired)
 export const getPublishedEvents = async () => {
   try {
+    const today = new Date().toISOString().split('T')[0];
     console.log('📍 Fetching published events from database...');
+    console.log(`   Today: ${today}`);
+    console.log('   Filtering: status = "published" AND date >= today');
+    
     const { data, error, status } = await supabaseAdmin
       .from('events')
       .select('*')
       .eq('status', 'published')
+      .gte('date', today) // Only show events on or after today
       .order('date', { ascending: true });
 
     if (error) {
@@ -118,6 +123,9 @@ export const getPublishedEvents = async () => {
     }
 
     console.log(`✅ Successfully fetched ${data?.length || 0} published events`);
+    if (data && data.length > 0) {
+      console.log('   Events found:', data.map(e => ({ id: e.id, title: e.title, date: e.date, status: e.status })));
+    }
     return data || [];
   } catch (err: any) {
     console.error('❌ Exception in getPublishedEvents:', err);
@@ -129,11 +137,13 @@ export const getPublishedEvents = async () => {
 export const getPublishedEventById = async (id: string) => {
   try {
     console.log(`📍 Fetching published event with ID: ${id}`);
+    const today = new Date().toISOString().split('T')[0];
     const { data, error } = await supabaseAdmin
       .from('events')
       .select('*')
       .eq('id', id)
       .eq('status', 'published')
+      .gte('date', today)
       .single();
 
     if (error) {
@@ -149,6 +159,40 @@ export const getPublishedEventById = async (id: string) => {
     return data;
   } catch (err: any) {
     console.error('❌ Exception in getPublishedEventById:', err);
+    throw err;
+  }
+};
+
+// Admin: Delete expired events
+export const cleanupExpiredEvents = async () => {
+  try {
+    console.log('🧹 Starting cleanup of expired events...');
+    const today = new Date().toISOString().split('T')[0];
+    
+    const { data, error: selectError } = await supabaseAdmin
+      .from('events')
+      .select('id')
+      .eq('status', 'published')
+      .lt('date', today);
+
+    if (selectError) throw selectError;
+
+    if (data && data.length > 0) {
+      const ids = data.map(e => e.id);
+      const { error: deleteError } = await supabaseAdmin
+        .from('events')
+        .delete()
+        .in('id', ids);
+
+      if (deleteError) throw deleteError;
+      console.log(`✅ Cleaned up ${data.length} expired events`);
+      return { cleaned: data.length };
+    }
+
+    console.log('✅ No expired events to clean up');
+    return { cleaned: 0 };
+  } catch (err: any) {
+    console.error('❌ Error during event cleanup:', err);
     throw err;
   }
 };

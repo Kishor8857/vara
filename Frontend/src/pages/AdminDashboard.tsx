@@ -318,8 +318,8 @@ interface BoardMember {
   lastLogin?: string;
 }
 
-// Admin Profile - fetched from database
-const mockAdminProfile: AdminProfile = {
+// Admin Profile - will be fetched from database (initialized as empty)
+const initialAdminProfile: AdminProfile = {
   name: '',
   email: '',
   phone: '',
@@ -374,12 +374,7 @@ const mockAccounts: MemberAccount[] = [];
 // Pending applications - fetched from database
 const mockPendingApplications: PendingMemberApplication[] = [];
 
-const dashboardStats: DashboardStat[] = [
-  { label: 'Total Members', value: 0, change: '0%', trend: 'up', icon: Users },
-  { label: 'Active Memberships', value: 0, change: '0%', trend: 'up', icon: Activity },
-  { label: 'Pending Approvals', value: 0, change: '0%', trend: 'down', icon: Clock },
-  { label: 'Revenue This Month', value: 'AED 0', change: '0%', trend: 'up', icon: TrendingUp },
-];
+const dashboardStats: DashboardStat[] = [];
 
 // Income records - fetched from database
 const mockIncomeRecords: IncomeRecord[] = [];
@@ -505,7 +500,7 @@ const eventsDropdownItems = [
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const { logout } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const [activeSection, setActiveSection] = useState('profile');
   const [accountsSubSection, setAccountsSubSection] = useState('income'); // income, expenses, balance
   const [eventsSubSection, setEventsSubSection] = useState('events-list'); // events-list, announcements
@@ -559,6 +554,7 @@ export default function AdminDashboard() {
   const [showEditBoardMemberModal, setShowEditBoardMemberModal] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [selectedBoardMember, setSelectedBoardMember] = useState<BoardMember | null>(null);
+  const [selectedAdmin, setSelectedAdmin] = useState<BoardMember | null>(null);
   const [rbacSearchTerm, setRbacSearchTerm] = useState('');
   const [activeRbacTab, setActiveRbacTab] = useState<'roles' | 'members'>('members');
   
@@ -586,6 +582,9 @@ export default function AdminDashboard() {
   // Job states
   const [showAddJobModal, setShowAddJobModal] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+
+  // Admin profile state
+  const [adminProfile, setAdminProfile] = useState<AdminProfile>(initialAdminProfile);
 
   // Event banner preview state
   const [eventBannerPreview, setEventBannerPreview] = useState<string | null>(null);
@@ -703,6 +702,7 @@ export default function AdminDashboard() {
       
       // Fetch all data in parallel
       const [
+        adminProfileRes,
         membersRes,
         applicationsRes,
         incomeRes,
@@ -714,6 +714,7 @@ export default function AdminDashboard() {
         summaryRes,
         pendingUsersRes,
       ] = await Promise.allSettled([
+        adminAPI.getProfile(),
         membersAPI.getAll(),
         applicationsAPI.getAll({ status: 'pending' }),
         adminAPI.getIncomeRecords(),
@@ -725,6 +726,20 @@ export default function AdminDashboard() {
         adminAPI.getExpenseSummary(),
         authAPI.getPendingUsers(),
       ]);
+
+      // Update admin profile
+      if (adminProfileRes.status === 'fulfilled' && adminProfileRes.value.data?.data) {
+        const profile = adminProfileRes.value.data.data;
+        setAdminProfile({
+          name: profile.name || '',
+          email: profile.email || '',
+          phone: profile.phone || '',
+          role: profile.role || '',
+          department: profile.department || '',
+          adminSince: profile.admin_since ? new Date(profile.admin_since).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'N/A',
+        });
+        console.log('✅ Admin profile loaded:', profile);
+      }
 
       // Update members
       if (membersRes.status === 'fulfilled' && membersRes.value.data?.data) {
@@ -848,12 +863,7 @@ export default function AdminDashboard() {
         const pendingUserCount = pendingUsersRes.status === 'fulfilled' ? (pendingUsersRes.value.data?.data?.length || 0) : 0;
         const totalPending = pendingAppCount + pendingUserCount;
         
-        setStats([
-          { label: 'Total Members', value: membersCount, change: '+0%', trend: 'up', icon: Users },
-          { label: 'Active Memberships', value: membersCount, change: '+0%', trend: 'up', icon: Activity },
-          { label: 'Pending Members', value: totalPending, change: '0%', trend: 'down', icon: Clock },
-          { label: 'Revenue This Month', value: `AED ${(summary.totalIncome || 0).toLocaleString()}`, change: '+0%', trend: 'up', icon: TrendingUp },
-        ]);
+        setStats([]);
         console.log('📊 Dashboard Stats Updated:', { totalMembers: membersCount, activeMembers: membersCount, pendingMembers: totalPending });
       }
     } catch (error) {
@@ -869,17 +879,8 @@ export default function AdminDashboard() {
 
   // Update stats whenever member data changes
   useEffect(() => {
-    const { totalMembers, activeMembers, pendingMembers } = calculateMemberStats();
     const currentStats = dashboardStats;
-    if (currentStats.length > 0) {
-      const updatedStats = [
-        { ...currentStats[0], value: totalMembers },
-        { ...currentStats[1], value: activeMembers },
-        { ...currentStats[2], value: pendingMembers },
-        currentStats[3],
-      ];
-      setStats(updatedStats);
-    }
+    // Keep revenue stat unchanged since it's the only one
   }, [memberAccounts, pendingApplications, pendingUsers, dashboardStats]);
 
   const handleLogout = () => {
@@ -1547,8 +1548,8 @@ export default function AdminDashboard() {
               <Shield className={`w-5 h-5 ${isDarkMode ? 'text-violet-300' : 'text-white'}`} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className={`text-sm font-medium truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{mockAdminProfile.name}</p>
-              <p className={`text-xs truncate ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{mockAdminProfile.role}</p>
+              <p className={`text-sm font-medium truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{adminProfile.name || 'Admin'}</p>
+              <p className={`text-xs truncate ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{adminProfile.role || 'Admin'}</p>
             </div>
           </div>
         </div>
@@ -1885,7 +1886,7 @@ export default function AdminDashboard() {
                                 {job.applicants.length} Applicant{job.applicants.length !== 1 ? 's' : ''}
                               </span>
                             </div>
-                            {job.status === 'draft' && (
+                            {job.status === 'draft' && user?.role === 'superadmin' && (
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -1938,8 +1939,9 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              {/* Dashboard Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: '100ms' }}>
+              {/* Dashboard Stats - Hidden when no stats */}
+              {dashboardStats.length > 0 && (
+              <div className="grid grid-cols-1 gap-5 animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: '100ms' }}>
                 {dashboardStats.map((stat, index) => (
                   <div 
                     key={index}
@@ -1969,6 +1971,7 @@ export default function AdminDashboard() {
                   </div>
                 ))}
               </div>
+              )}
 
               {/* Main Content Sections */}
               <div className="space-y-8">
@@ -1986,10 +1989,10 @@ export default function AdminDashboard() {
                       <div className={`w-32 h-32 rounded-2xl flex items-center justify-center mb-4 ${isDarkMode ? 'bg-gradient-to-br from-violet-500/30 to-purple-500/10 ring-1 ring-white/10' : 'bg-gray-900'}`}>
                         <Shield className={`w-16 h-16 ${isDarkMode ? 'text-violet-300' : 'text-white'}`} />
                       </div>
-                      <h3 className={`text-lg font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{mockAdminProfile.name}</h3>
-                      <p className={`text-sm mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{mockAdminProfile.role}</p>
+                      <h3 className={`text-lg font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{adminProfile.name || 'Loading...'}</h3>
+                      <p className={`text-sm mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{adminProfile.role || 'Loading...'}</p>
                       <span className={`mt-3 px-3 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-violet-500/20 text-violet-300' : 'bg-violet-100 text-violet-700'}`}>
-                        Admin Since {mockAdminProfile.adminSince}
+                        Admin Since {adminProfile.adminSince || 'N/A'}
                       </span>
                     </div>
 
@@ -2000,7 +2003,7 @@ export default function AdminDashboard() {
                           <Mail className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
                           <span className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Email Address</span>
                         </div>
-                        <p className={`text-base font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{mockAdminProfile.email}</p>
+                        <p className={`text-base font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{adminProfile.email || 'Not available'}</p>
                       </div>
 
                       <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
@@ -2008,7 +2011,7 @@ export default function AdminDashboard() {
                           <Phone className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
                           <span className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Phone Number</span>
                         </div>
-                        <p className={`text-base font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{mockAdminProfile.phone}</p>
+                        <p className={`text-base font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{adminProfile.phone || 'Not available'}</p>
                       </div>
 
                       <div className={`p-4 rounded-xl ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
@@ -2016,7 +2019,7 @@ export default function AdminDashboard() {
                           <MapPin className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
                           <span className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Department</span>
                         </div>
-                        <p className={`text-base font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{mockAdminProfile.department}</p>
+                        <p className={`text-base font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{adminProfile.department || 'Not assigned'}</p>
                       </div>
 
                       <button className={`w-full mt-4 px-5 py-3 rounded-xl font-medium text-sm transition-all duration-300 ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10 border border-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200 border border-gray-200'}`}>
@@ -2032,6 +2035,18 @@ export default function AdminDashboard() {
             {/* Accounts Section - Income, Expenses, Balance Sheet */}
             {activeSection === 'accounts' && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-8">
+                {/* Permission Banner for Admins */}
+                {user?.role !== 'superadmin' && (
+                  <div className={`rounded-xl border-l-4 p-4 ${isDarkMode ? 'border-l-blue-500 bg-blue-500/10' : 'border-l-blue-600 bg-blue-50'}`}>
+                    <div className="flex items-start gap-3">
+                      <HelpCircle className={`w-5 h-5 flex-shrink-0 mt-0.5 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                      <div>
+                        <h4 className={`font-semibold mb-1 ${isDarkMode ? 'text-blue-400' : 'text-blue-700'}`}>Read-Only Access</h4>
+                        <p className={`text-sm ${isDarkMode ? 'text-blue-300' : 'text-blue-600'}`}>You have view-only access to accounts. Only superadmins can add, edit, or update financial records.</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* Income Section */}
                 {accountsSubSection === 'income' && (
                   <>
@@ -2136,7 +2151,9 @@ export default function AdminDashboard() {
                             </div>
                             <button
                               onClick={() => setShowAddIncomeModal(true)}
-                              className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-emerald-500 text-white hover:bg-emerald-600 shadow-lg shadow-emerald-500/30' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}
+                              disabled={user?.role !== 'superadmin'}
+                              title={user?.role !== 'superadmin' ? 'Only superadmins can add income records' : 'Add new income record'}
+                              className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 whitespace-nowrap ${user?.role === 'superadmin' ? `hover:scale-105 ${isDarkMode ? 'bg-emerald-500 text-white hover:bg-emerald-600 shadow-lg shadow-emerald-500/30' : 'bg-emerald-600 text-white hover:bg-emerald-700'}` : `${isDarkMode ? 'bg-emerald-500/40 text-emerald-600 cursor-not-allowed' : 'bg-emerald-200 text-emerald-400 cursor-not-allowed'}`}`}
                             >
                               <UserPlus className="w-4 h-4" />
                               Add Income
@@ -2222,8 +2239,9 @@ export default function AdminDashboard() {
                                       <div className="relative">
                                         <button
                                           onClick={() => setIncomeStatusMenuOpen(incomeStatusMenuOpen === record.id ? null : record.id)}
-                                          className={`p-1.5 rounded hover:bg-white/10 transition-colors ${isDarkMode ? 'text-white/60 hover:text-white' : 'text-gray-600 hover:text-gray-900'}`}
-                                          disabled={statusUpdating === record.id}
+                                          className={`p-1.5 rounded transition-colors ${user?.role === 'superadmin' ? `${isDarkMode ? 'hover:bg-white/10 text-white/60 hover:text-white' : 'text-gray-600 hover:text-gray-900'}` : `${isDarkMode ? 'text-white/20 cursor-not-allowed' : 'text-gray-300 cursor-not-allowed'}`}`}
+                                          disabled={statusUpdating === record.id || user?.role !== 'superadmin'}
+                                          title={user?.role !== 'superadmin' ? 'Only superadmins can update income records' : 'Update income record'}
                                         >
                                           <MoreVertical className="w-4 h-4" />
                                         </button>
@@ -2380,7 +2398,9 @@ export default function AdminDashboard() {
                             </div>
                             <button
                               onClick={() => setShowAddExpenseModal(true)}
-                              className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 hover:scale-105 whitespace-nowrap ${isDarkMode ? 'bg-red-500 text-white hover:bg-red-600 shadow-lg shadow-red-500/30' : 'bg-red-600 text-white hover:bg-red-700'}`}
+                              disabled={user?.role !== 'superadmin'}
+                              title={user?.role !== 'superadmin' ? 'Only superadmins can add expense records' : 'Add new expense record'}
+                              className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 flex items-center gap-2 whitespace-nowrap ${user?.role === 'superadmin' ? `hover:scale-105 ${isDarkMode ? 'bg-red-500 text-white hover:bg-red-600 shadow-lg shadow-red-500/30' : 'bg-red-600 text-white hover:bg-red-700'}` : `${isDarkMode ? 'bg-red-500/40 text-red-600 cursor-not-allowed' : 'bg-red-200 text-red-400 cursor-not-allowed'}`}`}
                             >
                               <UserPlus className="w-4 h-4" />
                               Add Expense
@@ -2479,8 +2499,9 @@ export default function AdminDashboard() {
                                         <div className="relative">
                                           <button
                                             onClick={() => setExpenseStatusMenuOpen(expenseStatusMenuOpen === record.id ? null : record.id)}
-                                            className={`p-1.5 rounded hover:bg-white/10 transition-colors ${isDarkMode ? 'text-white/60 hover:text-white' : 'text-gray-600 hover:text-gray-900'}`}
-                                            disabled={statusUpdating === record.id}
+                                            className={`p-1.5 rounded transition-colors ${user?.role === 'superadmin' ? `${isDarkMode ? 'hover:bg-white/10 text-white/60 hover:text-white' : 'text-gray-600 hover:text-gray-900'}` : `${isDarkMode ? 'text-white/20 cursor-not-allowed' : 'text-gray-300 cursor-not-allowed'}`}`}
+                                            disabled={statusUpdating === record.id || user?.role !== 'superadmin'}
+                                            title={user?.role !== 'superadmin' ? 'Only superadmins can update expense records' : 'Update expense record'}
                                           >
                                             <MoreVertical className="w-4 h-4" />
                                           </button>
@@ -2971,7 +2992,7 @@ export default function AdminDashboard() {
                                   </div>
                                 )}
                               </div>
-                              {event.status === 'draft' && (
+                              {event.status === 'draft' && user?.role === 'superadmin' && (
                                 <button
                                   onClick={() => handlePublishEvent(event.id)}
                                   className={`ml-4 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${isDarkMode ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
@@ -3175,7 +3196,7 @@ export default function AdminDashboard() {
                                 )}
                               </div>
                             </div>
-                            {announcement.status === 'draft' && (
+                            {announcement.status === 'draft' && user?.role === 'superadmin' && (
                               <button
                                 onClick={() => handlePublishAnnouncement(announcement.id)}
                                 className={`ml-4 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${isDarkMode ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
@@ -3595,6 +3616,12 @@ export default function AdminDashboard() {
                                 <h3 className={`text-lg font-bold mb-1 truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{user.name}</h3>
                                 <p className={`text-sm mb-1 truncate ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>{user.email}</p>
                                 <p className={`text-xs truncate ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Account Registration</p>
+                                {user.membership_applications && user.membership_applications[0]?.assigned_admin && (
+                                  <p className={`text-xs mt-1 truncate flex items-center gap-1 ${isDarkMode ? 'text-violet-400' : 'text-violet-600'}`}>
+                                    <Shield className="w-3 h-3" />
+                                    Assigned: {user.membership_applications[0].assigned_admin.name}
+                                  </p>
+                                )}
                               </div>
                               <span className={`px-3 py-1 rounded-lg text-xs font-medium border whitespace-nowrap ${isDarkMode ? 'bg-blue-500/20 border-blue-500/30 text-blue-300' : 'bg-blue-100 border-blue-300 text-blue-700'}`}>
                                 <Clock className="w-3 h-3 inline mr-1" />
@@ -3690,9 +3717,13 @@ export default function AdminDashboard() {
                       {/* Pending Applications */}
                       {pendingApplications
                         .filter(app => {
-                          if (!proofsSearchTerm) return app.status === 'pending';
+                          // Filter out applications that belong to users already shown in pendingUsers
+                          const userEmails = pendingUsers.map(u => u.email.toLowerCase());
+                          const isNotDuplicate = !userEmails.includes(app.email.toLowerCase());
+                          
+                          if (!proofsSearchTerm) return app.status === 'pending' && isNotDuplicate;
                           const searchTerm = proofsSearchTerm.toLowerCase();
-                          return app.status === 'pending' && (
+                          return app.status === 'pending' && isNotDuplicate && (
                             app.fullName.toLowerCase().includes(searchTerm) ||
                             app.email.toLowerCase().includes(searchTerm) ||
                             app.jobTitle.toLowerCase().includes(searchTerm) ||
@@ -3815,39 +3846,39 @@ export default function AdminDashboard() {
                 {/* Header */}
                 <div className="mb-8">
                   <div className="flex items-center gap-3 mb-2">
-                    <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-blue-500/10' : 'bg-blue-50'}`}>
-                      <Settings className={`w-6 h-6 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                    <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-purple-500/10' : 'bg-purple-50'}`}>
+                      <Shield className={`w-6 h-6 ${isDarkMode ? 'text-purple-400' : 'text-purple-600'}`} />
                     </div>
                     <h2 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
-                      Board Members
+                      System Administrators
                     </h2>
                   </div>
                   <p className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
-                    Manage board members and their access levels. Superadmins can edit and view, while Admins can only view.
+                    Manage system administrators and their access levels. Superadmins have full edit and view access, while Admins have view-only access.
                   </p>
                 </div>
 
                 {/* Stats Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-                  <div className={`p-6 rounded-xl border ${isDarkMode ? 'bg-gradient-to-br from-blue-500/10 to-transparent border-blue-500/20' : 'bg-gradient-to-br from-blue-50 to-white border-blue-200'}`}>
+                  <div className={`p-6 rounded-xl border ${isDarkMode ? 'bg-gradient-to-br from-purple-500/10 to-transparent border-purple-500/20' : 'bg-gradient-to-br from-purple-50 to-white border-purple-200'}`}>
                     <div className="flex items-center justify-between mb-2">
-                      <Users className={`w-5 h-5 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
-                      <span className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{boardMembers.length}</span>
+                      <Shield className={`w-5 h-5 ${isDarkMode ? 'text-purple-400' : 'text-purple-600'}`} />
+                      <span className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{boardMembers.filter(m => m.role === 'admin' || m.role === 'superadmin').length}</span>
                     </div>
-                    <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Total Members</h3>
+                    <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Total Administrators</h3>
                   </div>
 
                   <div className={`p-6 rounded-xl border ${isDarkMode ? 'bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-500/20' : 'bg-gradient-to-br from-emerald-50 to-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between mb-2">
-                      <Shield className={`w-5 h-5 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                      <Award className={`w-5 h-5 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
                       <span className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{boardMembers.filter(m => m.role === 'superadmin').length}</span>
                     </div>
                     <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Superadmins</h3>
                   </div>
 
-                  <div className={`p-6 rounded-xl border ${isDarkMode ? 'bg-gradient-to-br from-purple-500/10 to-transparent border-purple-500/20' : 'bg-gradient-to-br from-purple-50 to-white border-purple-200'}`}>
+                  <div className={`p-6 rounded-xl border ${isDarkMode ? 'bg-gradient-to-br from-cyan-500/10 to-transparent border-cyan-500/20' : 'bg-gradient-to-br from-cyan-50 to-white border-cyan-200'}`}>
                     <div className="flex items-center justify-between mb-2">
-                      <User className={`w-5 h-5 ${isDarkMode ? 'text-purple-400' : 'text-purple-600'}`} />
+                      <User className={`w-5 h-5 ${isDarkMode ? 'text-cyan-400' : 'text-cyan-600'}`} />
                       <span className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{boardMembers.filter(m => m.role === 'admin').length}</span>
                     </div>
                     <h3 className={`text-sm font-medium ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Admins</h3>
@@ -3862,7 +3893,7 @@ export default function AdminDashboard() {
                         <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`} />
                         <input
                           type="text"
-                          placeholder="Search by name or email..."
+                          placeholder="Search administrators by name or email..."
                           value={rbacSearchTerm}
                           onChange={(e) => setRbacSearchTerm(e.target.value)}
                           className={`w-full pl-10 pr-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white placeholder:text-white/40 focus:border-blue-500' : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-blue-500'}`}
@@ -3873,117 +3904,101 @@ export default function AdminDashboard() {
                         className={`px-4 py-2.5 rounded-lg font-medium text-sm transition-all duration-300 flex items-center gap-2 ${isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600 shadow-lg shadow-blue-500/20' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg'}`}
                       >
                         <UserPlus className="w-4 h-4" />
-                        Add Board Member
+                        Add Administrator
                       </button>
                     </div>
 
-                    {/* Board Members List */}
-                    <div className="space-y-4">
+                    {/* Administrators Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {boardMembers
-                        .filter(member => 
+                        .filter(member => (member.role === 'admin' || member.role === 'superadmin') && (
                           member.name.toLowerCase().includes(rbacSearchTerm.toLowerCase()) ||
                           member.email.toLowerCase().includes(rbacSearchTerm.toLowerCase())
-                        )
-                        .map((member) => {
-                          
-                          return (
-                            <div key={member.id} className={`p-6 rounded-xl border transition-all duration-300 ${isDarkMode ? 'bg-white/[0.02] border-white/10 hover:border-white/20' : 'bg-white border-gray-200 hover:border-gray-300'}`}>
-                              <div className="flex items-start justify-between">
-                                <div className="flex items-start gap-4 flex-1">
-                                  {/* Avatar */}
-                                  <div className={`w-12 h-12 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-gradient-to-br from-blue-500/20 to-purple-500/20 border border-blue-500/30' : 'bg-gradient-to-br from-blue-100 to-purple-100 border border-blue-300'}`}>
-                                    <User className={`w-6 h-6 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
-                                  </div>
-
-                                  {/* Info */}
-                                  <div className="flex-1">
-                                    <div className="flex items-center gap-2 mb-1">
-                                      <h3 className={`text-base font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{member.name}</h3>
-                                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${member.status === 'active' ? (isDarkMode ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') : (isDarkMode ? 'bg-red-500/10 text-red-400 border border-red-500/20' : 'bg-red-50 text-red-700 border border-red-200')}`}>
-                                        {member.status}
-                                      </span>
-                                    </div>
-                                    <p className={`text-sm mb-3 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{member.email}</p>
-
-                                    {/* Role Badge */}
-                                    <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg mb-3 ${member.role === 'superadmin' ? (isDarkMode ? 'bg-purple-500/10 border border-purple-500/20' : 'bg-purple-50 border border-purple-200') : (isDarkMode ? 'bg-blue-500/10 border border-blue-500/20' : 'bg-blue-50 border border-blue-200')}`}>
-                                      <Shield className={`w-4 h-4 ${member.role === 'superadmin' ? (isDarkMode ? 'text-purple-400' : 'text-purple-600') : (isDarkMode ? 'text-blue-400' : 'text-blue-600')}`} />
-                                      <span className={`text-sm font-medium capitalize ${member.role === 'superadmin' ? (isDarkMode ? 'text-purple-400' : 'text-purple-700') : (isDarkMode ? 'text-blue-400' : 'text-blue-700')}`}>{member.role}</span>
-                                    </div>
-
-                                    {/* Permissions Info */}
-                                    <div className="flex flex-wrap gap-2 mb-3">
-                                      {member.role === 'superadmin' ? (
-                                        <>
-                                          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-100 text-gray-700'}`}>
-                                            <Edit className="w-3 h-3" />
-                                            <span>Can Edit</span>
-                                          </div>
-                                          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-100 text-gray-700'}`}>
-                                            <Eye className="w-3 h-3" />
-                                            <span>Can View</span>
-                                          </div>
-                                        </>
-                                      ) : (
-                                        <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-100 text-gray-700'}`}>
-                                          <Eye className="w-3 h-3" />
-                                          <span>View Only</span>
-                                        </div>
-                                      )}
-                                    </div>
-
-                                    {/* Meta Info */}
-                                    <div className={`flex items-center gap-4 text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>
-                                      <span>Assigned: {member.assignedDate}</span>
-                                      {member.lastLogin && <span>Last login: {member.lastLogin}</span>}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Actions - Only visible for superadmins */}
-                                {member.role === 'superadmin' && (
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      onClick={() => {
-                                        setSelectedBoardMember(member);
-                                        setShowEditBoardMemberModal(true);
-                                      }}
-                                      className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10 text-white/70 hover:text-white' : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'}`}
-                                      title="Edit member"
-                                    >
-                                      <Edit className="w-4 h-4" />
-                                    </button>
-                                    <button
-                                      onClick={() => handleToggleMemberStatus(member.id)}
-                                      className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10 text-white/70 hover:text-white' : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'}`}
-                                      title={member.status === 'active' ? 'Deactivate' : 'Activate'}
-                                    >
-                                      {member.status === 'active' ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
-                                    </button>
-                                    <button
-                                      onClick={() => handleRemoveBoardMember(member.id)}
-                                      className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-red-500/20 text-red-400' : 'hover:bg-red-50 text-red-600'}`}
-                                      title="Remove member"
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  </div>
-                                )}
+                        ))
+                        .map((member) => (
+                          <div key={member.id} className={`rounded-xl border overflow-hidden transition-all duration-300 hover:shadow-lg ${isDarkMode ? 'bg-white/[0.02] border-white/10 hover:border-white/20' : 'bg-white border-gray-200 hover:border-gray-300'}`}>
+                            {/* Card Header with Role and Status */}
+                            <div className={`p-4 border-b ${isDarkMode ? 'border-white/10 bg-white/[0.01]' : 'border-gray-100 bg-gray-50'}`}>
+                              <div className="flex items-center justify-between mb-2">
+                                <span className={`text-xs font-medium uppercase tracking-wider ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{member.role === 'superadmin' ? 'SUPERADMIN' : 'ADMIN'}</span>
+                                <span className={`px-2 py-1 rounded-full text-xs font-medium ${member.status === 'active' ? (isDarkMode ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') : (isDarkMode ? 'bg-red-500/15 text-red-400 border border-red-500/20' : 'bg-red-50 text-red-700 border border-red-200')}`}>
+                                  {member.status === 'active' ? '✓ Active' : '○ Inactive'}
+                                </span>
                               </div>
                             </div>
-                          );
-                        })}
+
+                            {/* Card Content */}
+                            <div className="p-6">
+                              {/* Avatar and Name */}
+                              <div className="flex items-start gap-4 mb-4">
+                                <div className={`w-16 h-16 rounded-lg flex items-center justify-center flex-shrink-0 ${isDarkMode ? (member.role === 'superadmin' ? 'bg-gradient-to-br from-purple-500/20 to-pink-500/20' : 'bg-gradient-to-br from-blue-500/20 to-cyan-500/20') : (member.role === 'superadmin' ? 'bg-gradient-to-br from-purple-100 to-pink-100' : 'bg-gradient-to-br from-blue-100 to-cyan-100')}`}>
+                                  <Shield className={`w-8 h-8 ${isDarkMode ? (member.role === 'superadmin' ? 'text-purple-400' : 'text-blue-400') : (member.role === 'superadmin' ? 'text-purple-600' : 'text-blue-600')}`} />
+                                </div>
+                                <div className="flex-1">
+                                  <h3 className={`text-lg font-semibold mb-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{member.name}</h3>
+                                  <p className={`text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>{member.email}</p>
+                                </div>
+                              </div>
+
+                              {/* Role Badge */}
+                              <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg mb-4 ${member.role === 'superadmin' ? (isDarkMode ? 'bg-purple-500/15 border border-purple-500/30' : 'bg-purple-50 border border-purple-200') : (isDarkMode ? 'bg-blue-500/15 border border-blue-500/30' : 'bg-blue-50 border border-blue-200')}`}>
+                                <Award className={`w-4 h-4 ${member.role === 'superadmin' ? (isDarkMode ? 'text-purple-400' : 'text-purple-600') : (isDarkMode ? 'text-blue-400' : 'text-blue-600')}`} />
+                                <span className={`text-xs font-medium capitalize ${member.role === 'superadmin' ? (isDarkMode ? 'text-purple-400' : 'text-purple-700') : (isDarkMode ? 'text-blue-400' : 'text-blue-700')}`}>{member.role}</span>
+                              </div>
+
+                              {/* Permissions Info */}
+                              <div className="space-y-2 mb-4">
+                                <p className={`text-xs font-medium uppercase tracking-wider ${isDarkMode ? 'text-white/40' : 'text-gray-500'}`}>Permissions</p>
+                                <div className="flex flex-wrap gap-2">
+                                  {member.role === 'superadmin' ? (
+                                    <>
+                                      <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-100 text-gray-700'} border ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
+                                        <Edit className="w-3 h-3" />
+                                        <span>Edit</span>
+                                      </div>
+                                      <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-100 text-gray-700'} border ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
+                                        <Eye className="w-3 h-3" />
+                                        <span>View</span>
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-100 text-gray-700'} border ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
+                                      <Eye className="w-3 h-3" />
+                                      <span>View Only</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Meta Info */}
+                              <div className={`text-xs space-y-1 mb-4 py-3 border-t ${isDarkMode ? 'border-white/10 text-white/50' : 'border-gray-200 text-gray-500'}`}>
+                                <p>Assigned: {member.assignedDate}</p>
+                                {member.lastLogin && <p>Last login: {member.lastLogin}</p>}
+                              </div>
+
+                              {/* View Details Button */}
+                              <button 
+                                onClick={() => setSelectedAdmin(member)}
+                                className={`w-full py-2.5 rounded-lg text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 ${isDarkMode ? 'bg-white/5 text-white/70 hover:bg-white/10 border border-white/10' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'}`}>
+                                <Eye className="w-4 h-4" />
+                                View Details
+                              </button>
+                            </div>
+                          </div>
+                        ))}
                     </div>
 
                     {/* No Results */}
-                    {boardMembers.filter(member => 
+                    {boardMembers.filter(member => (member.role === 'admin' || member.role === 'superadmin') && (
                       member.name.toLowerCase().includes(rbacSearchTerm.toLowerCase()) ||
                       member.email.toLowerCase().includes(rbacSearchTerm.toLowerCase())
-                    ).length === 0 && (
-                      <div className={`text-center py-12 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
-                        <Users className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? 'text-white/20' : 'text-gray-300'}`} />
-                        <p className="text-lg font-medium mb-2">No board members found</p>
-                        <p className="text-sm">Try adjusting your search or add a new board member.</p>
+                    )).length === 0 && (
+                      <div className="col-span-full">
+                        <div className={`text-center py-16 rounded-xl border-2 border-dashed ${isDarkMode ? 'border-white/10 bg-white/[0.01]' : 'border-gray-200 bg-gray-50'}`}>
+                          <Shield className={`w-16 h-16 mx-auto mb-4 ${isDarkMode ? 'text-white/20' : 'text-gray-300'}`} />
+                          <p className={`text-lg font-medium mb-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>No administrators found</p>
+                          <p className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Try adjusting your search or add a new administrator.</p>
+                        </div>
                       </div>
                     )}
                 </div>
@@ -5210,26 +5225,41 @@ export default function AdminDashboard() {
                   Membership Information
                 </h5>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
-                    <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Type</p>
-                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.membershipType}</p>
-                  </div>
-                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
-                    <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Status</p>
-                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.status}</p>
-                  </div>
-                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
-                    <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Joined</p>
-                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(selectedMember.dateJoined)}</p>
-                  </div>
-                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
-                    <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Expires</p>
-                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(selectedMember.expiryDate)}</p>
-                  </div>
-                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
-                    <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Last Active</p>
-                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{formatDate(selectedMember.lastActive)}</p>
-                  </div>
+                  {selectedMember.memberships && selectedMember.memberships.length > 0 && (
+                    <>
+                      <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Type</p>
+                        <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.memberships[0].membership_types?.name || 'N/A'}</p>
+                      </div>
+                      <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Status</p>
+                        <p className={`text-sm font-medium capitalize ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedMember.memberships[0].status || 'N/A'}</p>
+                      </div>
+                      <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Joined</p>
+                        <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                          {selectedMember.memberships[0].joined_date ? formatDate(selectedMember.memberships[0].joined_date) : 'N/A'}
+                        </p>
+                      </div>
+                      <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                        <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Expires</p>
+                        <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                          {selectedMember.memberships[0].expiry_date ? formatDate(selectedMember.memberships[0].expiry_date) : 'N/A'}
+                        </p>
+                      </div>
+                    </>
+                  )}
+                  {selectedMember.assigned_admin && (
+                    <div className={`p-3 rounded-lg col-span-2 ${isDarkMode ? 'bg-white/[0.02] border border-violet-500/20' : 'bg-violet-50 border border-violet-200'}`}>
+                      <p className={`text-xs mb-1 flex items-center gap-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>
+                        <Shield className="w-3 h-3" />
+                        Assigned Admin
+                      </p>
+                      <p className={`text-sm font-medium ${isDarkMode ? 'text-violet-400' : 'text-violet-700'}`}>
+                        {selectedMember.assigned_admin.name} ({selectedMember.assigned_admin.email})
+                      </p>
+                    </div>
+                  )}
                   {selectedMember.proceedWithMembershipFee && (
                     <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
                       <p className={`text-xs mb-1 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Membership Fee</p>
@@ -6267,6 +6297,173 @@ export default function AdminDashboard() {
                   CSV
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Details Modal */}
+      {selectedAdmin && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 overflow-y-auto">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setSelectedAdmin(null)}></div>
+          <div className={`relative w-full max-w-2xl rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 my-8 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+            {/* Modal header with gradient */}
+            <div className={`p-6 border-b relative overflow-hidden ${isDarkMode ? 'border-white/10 bg-gradient-to-br from-purple-500/20 to-pink-500/20' : 'border-gray-200 bg-gradient-to-br from-purple-100 to-pink-100'}`}>
+              <div className="relative z-10 flex items-start justify-between">
+                <div className="flex items-start gap-4">
+                  <div className={`w-20 h-20 rounded-xl flex items-center justify-center text-lg font-bold overflow-hidden ${isDarkMode ? (selectedAdmin.role === 'superadmin' ? 'bg-gradient-to-br from-purple-500 to-pink-500' : 'bg-gradient-to-br from-blue-500 to-cyan-500') : (selectedAdmin.role === 'superadmin' ? 'bg-gradient-to-br from-purple-600 to-pink-600' : 'bg-gradient-to-br from-blue-600 to-cyan-600')} text-white shadow-lg`}>
+                    <Shield className="w-10 h-10" />
+                  </div>
+                  <div>
+                    <h3 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{selectedAdmin.name}</h3>
+                    <p className={`text-base mt-1 ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>{selectedAdmin.email}</p>
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className={`px-3 py-1 rounded-lg text-xs font-medium border ${isDarkMode ? 'bg-purple-500/20 border-purple-500/30 text-purple-300' : 'bg-purple-100 border-purple-300 text-purple-700'}`}>
+                        <Shield className="w-3 h-3 inline mr-1" />
+                        {selectedAdmin.role === 'superadmin' ? 'Superadmin' : 'Admin'}
+                      </span>
+                      <span className={`px-3 py-1 rounded-lg text-xs font-medium border ${selectedAdmin.status === 'active' ? (isDarkMode ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300' : 'bg-emerald-100 border-emerald-300 text-emerald-700') : (isDarkMode ? 'bg-red-500/20 border-red-500/30 text-red-300' : 'bg-red-100 border-red-300 text-red-700')}`}>
+                        {selectedAdmin.status === 'active' ? '✓ Active' : '○ Inactive'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedAdmin(null)}
+                  className={`p-2 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10' : 'hover:bg-gray-100'}`}
+                >
+                  <X className={`w-5 h-5 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`} />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal body */}
+            <div className={`p-8 ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+              {/* Admin Information */}
+              <div className="mb-8">
+                <h4 className={`text-lg font-semibold mb-4 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Administrator Information</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {[
+                    { icon: User, label: 'Name', value: selectedAdmin.name, iconBg: 'bg-blue-500/15', iconColor: 'text-blue-400' },
+                    { icon: Mail, label: 'Email', value: selectedAdmin.email, iconBg: 'bg-cyan-500/15', iconColor: 'text-cyan-400' },
+                    { icon: Shield, label: 'Role', value: selectedAdmin.role === 'superadmin' ? 'Superadmin' : 'Admin', iconBg: 'bg-purple-500/15', iconColor: 'text-purple-400' },
+                    { icon: Clock, label: 'Assigned Date', value: selectedAdmin.assignedDate, iconBg: 'bg-emerald-500/15', iconColor: 'text-emerald-400' },
+                  ].map((item, index) => (
+                    <div 
+                      key={index}
+                      className={`flex items-start gap-4 p-4 rounded-xl border transition-all duration-300 ${isDarkMode ? 'border-white/[0.06] bg-white/[0.01]' : 'border-gray-200 bg-white'}`}
+                    >
+                      <div className={`w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 ${isDarkMode ? item.iconBg : 'bg-gray-100'}`}>
+                        <item.icon className={`w-6 h-6 ${isDarkMode ? item.iconColor : 'text-gray-600'}`} />
+                      </div>
+                      <div>
+                        <p className={`text-xs font-medium uppercase tracking-wider ${isDarkMode ? 'text-white/35' : 'text-gray-500'}`}>{item.label}</p>
+                        <p className={`text-sm font-semibold mt-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{item.value}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Permissions */}
+              <div className="mb-8">
+                <h4 className={`text-lg font-semibold mb-4 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Permissions</h4>
+                <div className={`p-6 rounded-xl border ${isDarkMode ? 'border-white/[0.06] bg-white/[0.02]' : 'border-gray-200 bg-gray-50'}`}>
+                  <div className="space-y-3">
+                    {selectedAdmin.role === 'superadmin' ? (
+                      <>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-emerald-500/20 border border-emerald-500/30' : 'bg-emerald-100 border border-emerald-300'}`}>
+                            <Check className={`w-3 h-3 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                          </div>
+                          <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Full edit access to all system settings</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-emerald-500/20 border border-emerald-500/30' : 'bg-emerald-100 border border-emerald-300'}`}>
+                            <Check className={`w-3 h-3 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                          </div>
+                          <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Can view all member records and applications</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-emerald-500/20 border border-emerald-500/30' : 'bg-emerald-100 border border-emerald-300'}`}>
+                            <Check className={`w-3 h-3 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                          </div>
+                          <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Can manage administrators and roles</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-emerald-500/20 border border-emerald-500/30' : 'bg-emerald-100 border border-emerald-300'}`}>
+                            <Check className={`w-3 h-3 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                          </div>
+                          <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Can create and manage events and announcements</span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-emerald-500/20 border border-emerald-500/30' : 'bg-emerald-100 border border-emerald-300'}`}>
+                            <Check className={`w-3 h-3 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                          </div>
+                          <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>View all member records and applications</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-emerald-500/20 border border-emerald-500/30' : 'bg-emerald-100 border border-emerald-300'}`}>
+                            <Check className={`w-3 h-3 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                          </div>
+                          <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>View events and announcements</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-red-500/20 border border-red-500/30' : 'bg-red-100 border border-red-300'}`}>
+                            <X className={`w-3 h-3 ${isDarkMode ? 'text-red-400' : 'text-red-600'}`} />
+                          </div>
+                          <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Cannot edit or create settings</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isDarkMode ? 'bg-red-500/20 border border-red-500/30' : 'bg-red-100 border border-red-300'}`}>
+                            <X className={`w-3 h-3 ${isDarkMode ? 'text-red-400' : 'text-red-600'}`} />
+                          </div>
+                          <span className={`text-sm ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Cannot manage administrators</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Status */}
+              <div>
+                <h4 className={`text-lg font-semibold mb-4 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Status</h4>
+                <div className={`p-6 rounded-xl border ${selectedAdmin.status === 'active' ? (isDarkMode ? 'border-emerald-500/20 bg-emerald-500/10' : 'border-emerald-200 bg-emerald-50') : (isDarkMode ? 'border-red-500/20 bg-red-500/10' : 'border-red-200 bg-red-50')}`}>
+                  <div className="flex items-center gap-3">
+                    {selectedAdmin.status === 'active' ? (
+                      <>
+                        <CheckCircle2 className={`w-6 h-6 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                        <div>
+                          <p className={`font-semibold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>Active Administrator</p>
+                          <p className={`text-sm ${isDarkMode ? 'text-emerald-300/70' : 'text-emerald-600'}`}>This administrator account is active and has access to the system</p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className={`w-6 h-6 ${isDarkMode ? 'text-red-400' : 'text-red-600'}`} />
+                        <div>
+                          <p className={`font-semibold ${isDarkMode ? 'text-red-400' : 'text-red-700'}`}>Inactive Administrator</p>
+                          <p className={`text-sm ${isDarkMode ? 'text-red-300/70' : 'text-red-600'}`}>This administrator account is currently inactive and cannot access the system</p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal footer */}
+            <div className={`p-6 border-t ${isDarkMode ? 'border-white/10' : 'border-gray-200'} flex items-center justify-end gap-3`}>
+              <button 
+                onClick={() => setSelectedAdmin(null)}
+                className={`px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-300 ${isDarkMode ? 'bg-white/10 text-white hover:bg-white/15' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

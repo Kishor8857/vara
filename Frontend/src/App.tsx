@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import CreatePassword from './pages/create-password';
+import ForgotPassword from './pages/ForgotPassword';
 import UserDashboard from './pages/UserDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import { useAuthStore } from './store/authStore';
@@ -67,6 +68,7 @@ function App() {
         <Route path="/login" element={token ? <Navigate to="/dashboard" /> : <Login />} />
         <Route path="/register" element={token ? <Navigate to="/dashboard" /> : <Register />} />
         <Route path="/create-password" element={token ? <Navigate to="/dashboard" /> : <CreatePassword />} />
+        <Route path="/forgot-password" element={token ? <Navigate to="/dashboard" /> : <ForgotPassword />} />
         <Route path="/dashboard" element={getDashboardComponent()} />
         <Route path="/user-dashboard" element={<UserRoute><UserDashboard /></UserRoute>} />
         <Route path="/admin-dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />

@@ -44,27 +44,62 @@ export interface MembershipApplication {
 }
 
 // Get all pending applications
-export const getPendingApplications = async () => {
-  const { data, error } = await supabaseAdmin
+export const getPendingApplications = async (userId?: string) => {
+  // Check user role if userId provided
+  let userRole = 'superadmin';
+  if (userId) {
+    const { data: user } = await supabaseAdmin
+      .from('users')
+      .select('role')
+      .eq('id', userId)
+      .single();
+    userRole = user?.role || 'admin';
+  }
+
+  let query = supabaseAdmin
     .from('membership_applications')
     .select('*')
-    .eq('status', 'pending')
-    .order('application_date', { ascending: false });
+    .eq('status', 'pending');
 
+  // Regular admins only see applications assigned to them
+  if (userId && userRole === 'admin') {
+    query = query.eq('assigned_admin_id', userId);
+  }
+
+  query = query.order('application_date', { ascending: false });
+
+  const { data, error } = await query;
   if (error) throw error;
   return data;
 };
 
 // Get all applications
-export const getAllApplications = async (status?: string) => {
+export const getAllApplications = async (status?: string, userId?: string) => {
+  // Check user role if userId provided
+  let userRole = 'superadmin';
+  if (userId) {
+    const { data: user } = await supabaseAdmin
+      .from('users')
+      .select('role')
+      .eq('id', userId)
+      .single();
+    userRole = user?.role || 'admin';
+  }
+
   let query = supabaseAdmin
     .from('membership_applications')
-    .select('*')
-    .order('application_date', { ascending: false });
+    .select('*');
 
   if (status) {
     query = query.eq('status', status);
   }
+
+  // Regular admins only see applications assigned to them
+  if (userId && userRole === 'admin') {
+    query = query.eq('assigned_admin_id', userId);
+  }
+
+  query = query.order('application_date', { ascending: false });
 
   const { data, error } = await query;
   if (error) throw error;

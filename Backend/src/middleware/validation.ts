@@ -37,7 +37,8 @@ export const registerValidation: ValidationChain[] = [
     .withMessage('Please provide a valid LinkedIn URL'),
   
   body('portfolioLink')
-    .optional()
+    .notEmpty()
+    .withMessage('Portfolio link is required')
     .isURL()
     .withMessage('Please provide a valid portfolio URL'),
   

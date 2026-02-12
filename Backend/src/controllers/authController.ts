@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { validationResult } from 'express-validator';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase';
 import { generateToken } from '../utils/jwt';
 import { uploadToSupabase } from '../utils/fileUpload';
@@ -20,6 +21,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       ageCategory,
       bloodGroup,
       varaWhatsappGroup,
+      assignedAdminId,
       // Step 2
       companyName,
       jobTitle,
@@ -55,8 +57,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     console.log('  gender:', gender);
     console.log('  ageCategory:', ageCategory);
     console.log('  bloodGroup:', bloodGroup);
-    console.log('  varaWhatsappGroup:', varaWhatsappGroup);
-    console.log('  companyName:', companyName);
+    console.log('  varaWhatsappGroup:', varaWhatsappGroup);    console.log('  assignedAdminId:', assignedAdminId);    console.log('  companyName:', companyName);
     console.log('  jobTitle:', jobTitle);
     console.log('  visaStatus:', visaStatus);
     console.log('  yearsInUAE:', yearsInUAE);
@@ -238,6 +239,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
           age_category: ageCategory,
           blood_group: bloodGroup,
           vara_whatsapp_group: varaWhatsappGroup,
+          assigned_admin_id: assignedAdminId || null,
           company_name: companyName,
           job_title: jobTitle,
           visa_status: visaStatus,
@@ -413,6 +415,31 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    // Fetch associated member profile data
+    const { data: memberProfile, error: memberError } = await supabaseAdmin
+      .from('member_profiles')
+      .select(`
+        *,
+        memberships (
+          id,
+          status,
+          joined_date,
+          expiry_date,
+          membership_types (
+            name,
+            category,
+            price_aed,
+            benefits
+          )
+        )
+      `)
+      .eq('user_id', user.id)
+      .single();
+
+    if (memberError && memberError.code !== 'PGRST116') {
+      console.warn('Warning fetching member profile:', memberError);
+    }
+
     // Generate JWT token
     const token = generateToken({
       userId: user.id,
@@ -435,7 +462,10 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       success: true,
       message: 'Login successful',
       data: {
-        user: userWithoutPassword,
+        user: {
+          ...userWithoutPassword,
+          memberProfile: memberProfile || null,
+        },
         token,
       },
       redirectUrl,
@@ -456,13 +486,14 @@ export const getProfile = async (req: Request, res: Response): Promise<void> => 
   try {
     const userId = req.user?.userId;
 
-    const { data: user, error } = await supabaseAdmin
+    // Fetch user data
+    const { data: user, error: userError } = await supabaseAdmin
       .from('users')
       .select('id, name, email, phone, role, linkedin_url, portfolio_link, behance_url, dribbble_url, instagram_handle, portfolio_pdf_url, image_gallery_url, is_verified, created_at')
       .eq('id', userId)
       .single();
 
-    if (error || !user) {
+    if (userError || !user) {
       res.status(404).json({
         success: false,
         message: 'User not found',
@@ -470,9 +501,37 @@ export const getProfile = async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
+    // Fetch associated member profile data
+    const { data: memberProfile, error: memberError } = await supabaseAdmin
+      .from('member_profiles')
+      .select(`
+        *,
+        memberships (
+          id,
+          status,
+          joined_date,
+          expiry_date,
+          membership_types (
+            name,
+            category,
+            price_aed,
+            benefits
+          )
+        )
+      `)
+      .eq('user_id', userId)
+      .single();
+
+    if (memberError && memberError.code !== 'PGRST116') {
+      console.warn('Warning fetching member profile:', memberError);
+    }
+
     res.status(200).json({
       success: true,
-      data: user,
+      data: {
+        ...user,
+        memberProfile: memberProfile || null,
+      },
     });
   } catch (error: any) {
     res.status(500).json({
@@ -522,15 +581,20 @@ export const getPendingUsers = async (req: Request, res: Response): Promise<void
     }
 
     console.log('✅ Pending users fetched:', pendingUsersData?.length || 0);
+    console.log('🔑 Admin role:', adminUser.role);
+    console.log('🆔 Admin user ID:', userId);
 
     // For each pending user, get their membership applications
+    // Filter by assigned_admin_id for regular admins
     const pendingUsers = await Promise.all(
       (pendingUsersData || []).map(async (user) => {
-        const { data: apps, error: appsError } = await supabaseAdmin
+        // Build query for membership applications
+        let appsQuery = supabaseAdmin
           .from('membership_applications')
           .select(`
             id,
             user_id,
+            assigned_admin_id,
             full_name,
             gender,
             age_category,
@@ -559,10 +623,24 @@ export const getPendingUsers = async (req: Request, res: Response): Promise<void
             proceed_with_membership_fee,
             message,
             status,
-            created_at
+            created_at,
+            assigned_admin:users!assigned_admin_id (
+              id,
+              name,
+              email
+            )
           `)
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false });
+          .eq('user_id', user.id);
+        
+        // Regular admins only see applications assigned to them
+        if (adminUser.role === 'admin') {
+          appsQuery = appsQuery.eq('assigned_admin_id', userId);
+        }
+        // Superadmins see all applications (no filter)
+        
+        appsQuery = appsQuery.order('created_at', { ascending: false });
+
+        const { data: apps, error: appsError } = await appsQuery;
 
         if (appsError) {
           console.error(`Error fetching applications for user ${user.id}:`, appsError);
@@ -575,9 +653,14 @@ export const getPendingUsers = async (req: Request, res: Response): Promise<void
       })
     );
 
+    // Filter out users with no applications (for regular admins)
+    const filteredPendingUsers = pendingUsers.filter(
+      user => user.membership_applications && user.membership_applications.length > 0
+    );
+
     // Detailed logging of first user's data
-    if (pendingUsers && pendingUsers.length > 0) {
-      const firstUser = pendingUsers[0];
+    if (filteredPendingUsers && filteredPendingUsers.length > 0) {
+      const firstUser = filteredPendingUsers[0];
       console.log('\n📊 First pending user details:');
       console.log('User ID:', firstUser.id);
       console.log('Name:', firstUser.name);
@@ -599,13 +682,14 @@ export const getPendingUsers = async (req: Request, res: Response): Promise<void
         console.log('Contact Number:', app.contact_number);
         console.log('WhatsApp Number:', app.whatsapp_number);
         console.log('Message:', app.message);
+        console.log('Assigned Admin ID:', app.assigned_admin_id);
       }
     }
 
     res.status(200).json({
       success: true,
-      data: pendingUsers,
-      count: pendingUsers?.length || 0,
+      data: filteredPendingUsers,
+      count: filteredPendingUsers?.length || 0,
     });
   } catch (error: any) {
     console.error('Catch block error:', error.message);
@@ -645,6 +729,7 @@ export const approveUser = async (req: Request, res: Response): Promise<void> =>
       .select(`
         id,
         user_id,
+        assigned_admin_id,
         full_name,
         email,
         gender,
@@ -749,6 +834,7 @@ export const approveUser = async (req: Request, res: Response): Promise<void> =>
     const memberProfileData = {
       user_id: userToApproveId,
       member_id: memberId,
+      assigned_admin_id: membershipApp?.assigned_admin_id || userId,
       full_name: membershipApp?.full_name || approvedUser.name || '',
       gender: membershipApp?.gender || 'Not Specified',
       age_category: membershipApp?.age_category || '',
@@ -802,6 +888,45 @@ export const approveUser = async (req: Request, res: Response): Promise<void> =>
       console.log('  Company:', createdProfile[0]?.company_name);
       console.log('  Job Title:', createdProfile[0]?.job_title);
       console.log('\n📊 ✅ Member data now available in member_profiles table and will show in Member Details');
+
+      // Create membership record with joined_date and expiry_date
+      console.log('\n📝 Creating membership record...');
+      const approvalDate = new Date();
+      const expiryDate = new Date(approvalDate);
+      expiryDate.setFullYear(expiryDate.getFullYear() + 1); // 1 year from approval
+
+      // Get default membership type (Standard)
+      const { data: membershipTypes } = await supabaseAdmin
+        .from('membership_types')
+        .select('id')
+        .eq('name', 'Standard')
+        .eq('is_active', true)
+        .limit(1)
+        .single();
+
+      if (membershipTypes) {
+        const { error: membershipError } = await supabaseAdmin
+          .from('memberships')
+          .insert([{
+            member_id: createdProfile[0].id, // Use the UUID from member_profiles
+            membership_type_id: membershipTypes.id,
+            status: 'active',
+            joined_date: approvalDate.toISOString().split('T')[0], // Format as YYYY-MM-DD
+            expiry_date: expiryDate.toISOString().split('T')[0], // Format as YYYY-MM-DD
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          }]);
+
+        if (membershipError) {
+          console.error('⚠️ Error creating membership record:', membershipError);
+        } else {
+          console.log('✅ Membership record created successfully');
+          console.log('  Joined Date:', approvalDate.toISOString().split('T')[0]);
+          console.log('  Expiry Date:', expiryDate.toISOString().split('T')[0]);
+        }
+      } else {
+        console.warn('⚠️ No membership type found, skipping membership record creation');
+      }
     }
 
     console.log(`✅ User approved: ${approvedUser.email} (ID: ${approvedUser.id})`);
@@ -877,6 +1002,320 @@ export const rejectUser = async (req: Request, res: Response): Promise<void> => 
       data: { deletedUserId: userToRejectId },
     });
   } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      error: error.message,
+    });
+  }
+};
+
+// ============ Forgot Password Functions ============
+
+// Generate forgot password token
+export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      res.status(400).json({
+        success: false,
+        message: 'Email is required',
+      });
+      return;
+    }
+
+    // Check if user exists
+    const { data: user, error: userError } = await supabaseAdmin
+      .from('users')
+      .select('id, email, name')
+      .eq('email', email.toLowerCase())
+      .single();
+
+    if (userError || !user) {
+      // Don't reveal if email exists or not for security
+      res.status(200).json({
+        success: true,
+        message: 'If an account with this email exists, you will receive a password reset link.',
+      });
+      return;
+    }
+
+    // Generate reset token
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes from now
+
+    // Store reset token in database
+    const { error: tokenError } = await supabaseAdmin
+      .from('password_reset_tokens')
+      .insert([{
+        user_id: user.id,
+        token: resetToken,
+        expires_at: expiresAt.toISOString(),
+        used: false,
+      }]);
+
+    if (tokenError) {
+      console.error('Error storing reset token:', tokenError);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to generate reset token',
+      });
+      return;
+    }
+
+    console.log(`✅ Password reset token generated for: ${user.email}`);
+    console.log(`🔑 Reset token: ${resetToken} (expires: ${expiresAt})`);
+
+    // In a real application, you would send this via email
+    // For now, we'll just return success
+    res.status(200).json({
+      success: true,
+      message: 'Password reset instructions have been sent to your email.',
+      // FOR DEVELOPMENT ONLY - Remove this in production
+      resetToken: resetToken,
+      resetUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password?token=${resetToken}`,
+    });
+  } catch (error: any) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      error: error.message,
+    });
+  }
+};
+
+// Verify reset token
+export const verifyResetToken = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { token } = req.body;
+
+    if (!token) {
+      res.status(400).json({
+        success: false,
+        message: 'Reset token is required',
+      });
+      return;
+    }
+
+    // Check if token exists and is valid
+    const { data: resetToken, error: tokenError } = await supabaseAdmin
+      .from('password_reset_tokens')
+      .select(`
+        id,
+        user_id,
+        expires_at,
+        used,
+        users!inner (
+          id,
+          email,
+          name
+        )
+      `)
+      .eq('token', token)
+      .eq('used', false)
+      .single();
+
+    if (tokenError || !resetToken) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid or expired reset token',
+      });
+      return;
+    }
+
+    // Check if token has expired
+    if (new Date() > new Date(resetToken.expires_at)) {
+      res.status(400).json({
+        success: false,
+        message: 'Reset token has expired',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Reset token is valid',
+      data: {
+        email: resetToken.users[0].email,
+        name: resetToken.users[0].name,
+      },
+    });
+  } catch (error: any) {
+    console.error('Verify reset token error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      error: error.message,
+    });
+  }
+};
+
+// Reset password
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { token, newPassword } = req.body;
+
+    if (!token || !newPassword) {
+      res.status(400).json({
+        success: false,
+        message: 'Reset token and new password are required',
+      });
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters long',
+      });
+      return;
+    }
+
+    // Verify token and get user
+    const { data: resetToken, error: tokenError } = await supabaseAdmin
+      .from('password_reset_tokens')
+      .select(`
+        id,
+        user_id,
+        expires_at,
+        used,
+        users!inner (
+          id,
+          email,
+          name
+        )
+      `)
+      .eq('token', token)
+      .eq('used', false)
+      .single();
+
+    if (tokenError || !resetToken) {
+      res.status(400).json({
+        success: false,
+        message: 'Invalid or expired reset token',
+      });
+      return;
+    }
+
+    // Check if token has expired
+    if (new Date() > new Date(resetToken.expires_at)) {
+      res.status(400).json({
+        success: false,
+        message: 'Reset token has expired',
+      });
+      return;
+    }
+
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // Update user password
+    const { error: updateError } = await supabaseAdmin
+      .from('users')
+      .update({ 
+        password: hashedPassword,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', resetToken.user_id);
+
+    if (updateError) {
+      console.error('Error updating password:', updateError);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to update password',
+      });
+      return;
+    }
+
+    // Mark token as used
+    await supabaseAdmin
+      .from('password_reset_tokens')
+      .update({ used: true })
+      .eq('id', resetToken.id);
+
+    console.log(`✅ Password reset successful for: ${resetToken.users[0].email}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Password has been reset successfully. You can now log in with your new password.',
+    });
+  } catch (error: any) {
+    console.error('Reset password error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      error: error.message,
+    });
+  }
+};
+
+// Direct password reset without token
+export const resetPasswordDirect = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email, newPassword } = req.body;
+
+    if (!email || !newPassword) {
+      res.status(400).json({
+        success: false,
+        message: 'Email and new password are required',
+      });
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters long',
+      });
+      return;
+    }
+
+    // Check if user exists
+    const { data: user, error: userError } = await supabaseAdmin
+      .from('users')
+      .select('id, email, name')
+      .eq('email', email.toLowerCase())
+      .single();
+
+    if (userError || !user) {
+      res.status(400).json({
+        success: false,
+        message: 'User with this email does not exist',
+      });
+      return;
+    }
+
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // Update user password
+    const { error: updateError } = await supabaseAdmin
+      .from('users')
+      .update({ 
+        password: hashedPassword,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', user.id);
+
+    if (updateError) {
+      console.error('Error updating password:', updateError);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to update password',
+      });
+      return;
+    }
+
+    console.log(`✅ Direct password reset successful for: ${user.email}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Password updated successfully',
+    });
+  } catch (error: any) {
+    console.error('Direct reset password error:', error);
     res.status(500).json({
       success: false,
       message: 'Internal server error',

@@ -1,13 +1,23 @@
 import { Router, Request, Response } from 'express';
 import { authenticateToken } from '../middleware/auth';
 import * as memberService from '../services/memberService';
+import { supabaseAdmin } from '../config/supabase';
 
 const router = Router();
 
 // Get all members (Admin only)
 router.get('/', authenticateToken, async (req: Request, res: Response) => {
   try {
-    const members = await memberService.getAllMembers();
+    const userId = req.user?.userId;
+    
+    // Get admin role
+    const { data: adminUser } = await supabaseAdmin
+      .from('users')
+      .select('role')
+      .eq('id', userId)
+      .single();
+    
+    const members = await memberService.getAllMembers(userId, adminUser?.role);
     res.json({ success: true, data: members });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });

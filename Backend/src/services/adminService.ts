@@ -8,7 +8,9 @@ export interface AdminProfile {
   id?: string;
   user_id: string;
   name: string;
+  email?: string;
   phone?: string;
+  role?: string;
   department?: string;
   admin_since?: string;
 }
@@ -28,14 +30,69 @@ export interface BoardMember {
 
 // Get admin profile by user ID
 export const getAdminProfile = async (userId: string) => {
-  const { data, error } = await supabaseAdmin
+  // First, get user info from users table
+  const { data: userData, error: userError } = await supabaseAdmin
+    .from('users')
+    .select('email, role, name, phone')
+    .eq('id', userId)
+    .single();
+
+  if (userError) throw userError;
+
+  // Get job title from member_profiles (if exists)
+  const { data: memberProfile, error: memberError } = await supabaseAdmin
+    .from('member_profiles')
+    .select('job_title')
+    .eq('user_id', userId)
+    .single();
+
+  // If not in member_profiles, try membership_applications
+  let jobTitle = memberProfile?.job_title;
+  if (!jobTitle) {
+    const { data: appData, error: appError } = await supabaseAdmin
+      .from('membership_applications')
+      .select('job_title')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
+    
+    jobTitle = appData?.job_title;
+  }
+
+  // Then, get admin profile data
+  const { data: profileData, error: profileError } = await supabaseAdmin
     .from('admin_profiles')
     .select('*')
     .eq('user_id', userId)
     .single();
 
-  if (error && error.code !== 'PGRST116') throw error;
-  return data;
+  // If no admin profile exists yet, return user data with job title as department
+  if (profileError && profileError.code === 'PGRST116') {
+    return {
+      user_id: userId,
+      name: userData.name,
+      email: userData.email,
+      phone: userData.phone,
+      role: userData.role,
+      department: jobTitle || userData.role, // Use job_title as department, fallback to role
+      admin_since: null,
+    };
+  }
+
+  if (profileError) throw profileError;
+
+  // Merge user data with profile data
+  return {
+    ...profileData,
+    email: userData.email,
+    role: userData.role,
+    // Prefer admin_profiles data over users table data
+    name: profileData.name || userData.name,
+    phone: profileData.phone || userData.phone,
+    // Use job_title as department if department is not set in admin_profiles
+    department: profileData.department || jobTitle || userData.role,
+  };
 };
 
 // Create or update admin profile
@@ -52,15 +109,26 @@ export const upsertAdminProfile = async (profile: AdminProfile) => {
 
 // ============ Board Members Operations ============
 
-// Get all board members
+// Get all board members (fetch from users table where role is admin or superadmin)
 export const getAllBoardMembers = async () => {
   const { data, error } = await supabaseAdmin
-    .from('board_members')
-    .select('*')
-    .order('assigned_date', { ascending: false });
+    .from('users')
+    .select('id, name, email, role, created_at, is_active')
+    .in('role', ['admin', 'superadmin'])
+    .order('created_at', { ascending: false });
 
   if (error) throw error;
-  return data;
+  
+  // Transform users data to match BoardMember interface
+  return data.map((user: any) => ({
+    id: user.id,
+    name: user.name || user.email,
+    email: user.email,
+    role: user.role as 'admin' | 'superadmin',
+    assignedDate: user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A',
+    status: user.is_active ? 'active' : 'inactive',
+    lastLogin: undefined
+  }));
 };
 
 // Get board member by ID
@@ -661,6 +729,7 @@ export const deleteAnnouncement = async (id: string) => {
 };
 
 // Admin: Get all announcements (drafts and published)
+// Get all announcements for admin (draft and published)
 export const getAnnouncementsByAdmin = async () => {
   const { data, error } = await supabaseAdmin
     .from('announcements')
@@ -673,14 +742,27 @@ export const getAnnouncementsByAdmin = async () => {
 
 // ============ User Operations (Read-Only) ============
 
+// Get all admins (for registration dropdown)
+export const getAllAdmins = async () => {
+  const { data, error } = await supabaseAdmin
+    .from('users')
+    .select('id, name, email, role')
+    .in('role', ['admin', 'superadmin'])
+    .eq('is_active', true)
+    .order('name', { ascending: true });
 
+  if (error) throw error;
+  return data;
+};
 
 // User: Get published announcements only
 export const getPublishedAnnouncements = async () => {
+  const today = new Date().toISOString().split('T')[0];
   const { data, error } = await supabaseAdmin
     .from('announcements')
     .select('id, title, message, priority, type, status, created_at, expiry_date')
     .eq('status', 'published')
+    .gte('expiry_date', today)
     .order('created_at', { ascending: false });
 
   if (error) throw error;
@@ -694,9 +776,33 @@ export const getPublishedAnnouncementById = async (id: string) => {
     .select('id, title, message, priority, type, status, created_at, expiry_date')
     .eq('id', id)
     .eq('status', 'published')
+    .gte('expiry_date', new Date().toISOString().split('T')[0])
     .single();
 
   if (error) throw error;
   return data;
 };
 
+// Admin: Cleanup expired announcements
+export const cleanupExpiredAnnouncements = async () => {
+  const today = new Date().toISOString().split('T')[0];
+  const { data, error: selectError } = await supabaseAdmin
+    .from('announcements')
+    .select('id')
+    .eq('status', 'published')
+    .lt('expiry_date', today);
+
+  if (selectError) throw selectError;
+
+  if (data && data.length > 0) {
+    const ids = data.map((a: any) => a.id);
+    const { error: deleteError } = await supabaseAdmin
+      .from('announcements')
+      .delete()
+      .in('id', ids);
+
+    if (deleteError) throw deleteError;
+    return { cleaned: data.length };
+  }
+
+  return { cleaned: 0 };};

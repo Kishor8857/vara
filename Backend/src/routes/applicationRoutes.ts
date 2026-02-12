@@ -8,7 +8,8 @@ const router = Router();
 router.get('/', authenticateToken, async (req: Request, res: Response) => {
   try {
     const { status } = req.query;
-    const applications = await applicationService.getAllApplications(status as string);
+    const userId = req.user?.userId;
+    const applications = await applicationService.getAllApplications(status as string, userId);
     res.json({ success: true, data: applications });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });
@@ -18,7 +19,8 @@ router.get('/', authenticateToken, async (req: Request, res: Response) => {
 // Get pending applications (Admin only)
 router.get('/pending', authenticateToken, async (req: Request, res: Response) => {
   try {
-    const applications = await applicationService.getPendingApplications();
+    const userId = req.user?.userId;
+    const applications = await applicationService.getPendingApplications(userId);
     res.json({ success: true, data: applications });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });
