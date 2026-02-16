@@ -432,90 +432,117 @@ export default function Register() {
   // Success Screen
   if (isSuccess) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-black">
-        <div className="text-center max-w-md px-6">
-          <div className="mb-6 flex justify-center">
-            <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center">
-              <Check className="w-12 h-12 text-white" />
+      <div className="min-h-screen flex flex-col lg:flex-row">
+        {/* Left Side - Dark Background */}
+        <div className="hidden md:flex md:w-full lg:w-1/2 bg-gradient-to-br from-gray-900 via-gray-800 to-black relative overflow-hidden md:min-h-[300px] lg:min-h-screen">
+          {/* Background Image */}
+          <div className="absolute inset-0">
+            <img 
+              src="/Images/image.png" 
+              alt="Background" 
+              className="w-full h-full object-cover opacity-60"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/50 to-transparent"></div>
+          </div>
+
+          {/* Content */}
+          <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 sm:px-10 md:px-12 lg:px-20 lg:translate-x-20 text-center text-white py-8 md:py-12">
+            <p className="text-xs sm:text-sm font-light tracking-[0.2em] sm:tracking-[0.3em] mb-4 sm:mb-8 uppercase">UAE DESIGNERS</p>
+            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-4 sm:mb-6 leading-tight">
+              CREATIVE<br />EXCELLENCE
+            </h1>
+            <p className="text-sm sm:text-base lg:text-lg text-gray-300 max-w-md leading-relaxed px-4">
+              Where Creativity Meets Community
+            </p>
+            <p className="text-xs sm:text-sm text-gray-400 mt-3 sm:mt-4 max-w-lg leading-relaxed px-4">
+              Join the premier association for UAE's creative professionals. Connect, collaborate, and grow with fellow designers, developers, and creative minds.
+            </p>
+          </div>
+        </div>
+
+        {/* Right Side - Success Message */}
+        <div className="w-full lg:w-1/2 flex items-center justify-center bg-gray-50 px-4 sm:px-6 md:px-8 py-8 sm:py-12 min-h-screen lg:min-h-0">
+          <div className="w-full max-w-sm sm:max-w-md md:max-w-lg flex flex-col items-center">
+            {/* Logo */}
+            <div className="logo-container flex flex-col items-center mb-3 sm:mb-4 md:mb-6">
+              <img src="/Images/image logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
+            </div>
+
+            {/* Success Card */}
+            <div className="bg-white rounded-lg sm:rounded-xl md:rounded-2xl shadow-xl border border-gray-200 p-4 sm:p-5 md:p-6 lg:p-8 w-full">
+              <div className="text-center">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4 sm:mb-6">
+                  <Check className="w-10 h-10 sm:w-12 sm:h-12 text-white" />
+                </div>
+                
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 mb-3 sm:mb-4">
+                  Registration Completed!
+                </h2>
+                
+                <p className="text-gray-700 mb-2 text-sm sm:text-base leading-relaxed px-2">
+                  Your registration has been submitted successfully.
+                </p>
+                <p className="text-gray-500 text-xs sm:text-sm mb-6 sm:mb-8 leading-relaxed px-2">
+                  You will get access soon once the membership is approved by VARA. Stay tuned!
+                </p>
+                
+                <Link
+                  to="/login"
+                  className="inline-block px-6 sm:px-8 py-2.5 sm:py-3 w-full sm:w-auto bg-black text-white rounded-lg text-sm sm:text-base font-semibold hover:bg-gray-800 transition-all"
+                >
+                  Go to Login
+                </Link>
+              </div>
             </div>
           </div>
-          <h1 className="text-3xl font-bold text-white mb-4">Registration Completed!</h1>
-          <p className="text-gray-300 mb-2">
-            Your registration has been submitted successfully.
-          </p>
-          <p className="text-gray-400 text-sm mb-8">
-            You will get access soon once the membership is approved by VARA. Stay tuned!
-          </p>
-          <Link
-            to="/login"
-            className="inline-block px-8 py-3 bg-white text-black rounded-lg font-semibold hover:bg-gray-100 transition-all"
-          >
-            Go to Login
-          </Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Left Side - Background Image */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-gray-900 via-gray-800 to-black relative overflow-hidden">
+      <div className="hidden md:flex md:w-full lg:w-1/2 bg-gradient-to-br from-gray-900 via-gray-800 to-black relative overflow-hidden md:min-h-[300px] lg:min-h-screen">
         {/* Background Image */}
         <div className="absolute inset-0">
           <img 
-            src="/Images/image.png" 
+            src="/Images/banner.jpg" 
             alt="Background" 
-            className="w-full h-full object-cover opacity-60"
+            className="object-cover opacity-100"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/50 to-transparent"></div>
+          
         </div>
 
-        {/* Content */}
-        <div className="relative z-10 flex h-full flex-col items-center justify-center px-10 lg:px-20 lg:translate-x-20 text-center text-white">
-          <div className="max-w-lg">
-            <p className="mb-8 text-sm font-light uppercase tracking-[0.3em]">UAE DESIGNERS</p>
-            <h1 className="mb-6 text-6xl font-bold leading-tight">
-              JOIN THE
-              <br />
-              COMMUNITY
-            </h1>
-            <p className="text-lg leading-relaxed text-gray-300">
-              Start Your Creative Journey
-            </p>
-            <p className="mt-4 text-sm leading-relaxed text-gray-400">
-              Become a part of UAE's most prestigious creative association. Access exclusive events, showcase your portfolio, and connect with industry leaders.
-            </p>
-          </div>
-        </div>
+        
       </div>
 
       {/* Right Side - Register Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center bg-gray-50 px-6 py-12 overflow-y-auto">
-        <div className="w-full max-w-2xl my-8">
+      <div className="w-full lg:w-1/2 flex items-center justify-center bg-gray-50 px-4 sm:px-6 md:px-8 py-6 sm:py-8 md:py-12 overflow-y-auto min-h-screen lg:min-h-0">
+        <div className="w-full max-w-sm sm:max-w-md md:max-w-lg lg:max-w-2xl my-3 sm:my-6">
           {/* Logo */}
-          <div className="flex flex-col items-center mb-8">
-            <img src="/Images/image logo.png" alt="VARA Logo" className="w-30 h-30 mb-4 object-contain" />
-            <h2 className="text-3xl font-bold tracking-tight text-gray-900">VARA</h2>
-            <p className="mt-1 text-sm text-gray-500">Create your account</p>
+          <div className="flex flex-col items-center mb-3 sm:mb-4 md:mb-6">
+            <img src="/Images/image logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
+            <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold tracking-tight text-gray-900">VARA</h2>
+            <p className="mt-1 text-xs sm:text-sm text-gray-500">Create your account</p>
           </div>
 
           {/* Progress Bar */}
-          <div className="mb-8">
+          <div className="mb-3 sm:mb-4 md:mb-6 px-1 sm:px-2">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-gray-700">Step {currentStep} of {totalSteps}</span>
-              <span className="text-sm font-medium text-gray-700">{Math.round(progress)}%</span>
+              <span className="text-xs sm:text-sm font-medium text-gray-700">Step {currentStep} of {totalSteps}</span>
+              <span className="text-xs sm:text-sm font-medium text-gray-700">{Math.round(progress)}%</span>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2">
+            <div className="w-full bg-gray-200 rounded-full h-1.5 sm:h-2">
               <div 
-                className="bg-black h-2 rounded-full transition-all duration-300"
+                className="bg-black h-1.5 sm:h-2 rounded-full transition-all duration-300"
                 style={{ width: `${progress}%` }}
               ></div>
             </div>
           </div>
 
           {/* Form Card */}
-          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-8 max-h-[600px] overflow-y-auto">
+          <div className="bg-white rounded-xl sm:rounded-2xl shadow-xl border border-gray-200 p-4 sm:p-6 md:p-8 max-h-[500px] sm:max-h-[600px] overflow-y-auto">
             <form onSubmit={handleSubmit}>
               
               {/* STEP 1: Personal Details */}
@@ -525,7 +552,7 @@ export default function Register() {
                   
                   {/* Full Name */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Full Name <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -534,20 +561,20 @@ export default function Register() {
                       value={formData.fullName}
                       onChange={handleInputChange}
                       placeholder="Enter your full name"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
 
                   {/* Gender */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Gender <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="gender"
                       value={formData.gender}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="">Select Gender</option>
                       <option value="Male">Male</option>
@@ -558,14 +585,14 @@ export default function Register() {
 
                   {/* Age Category */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Age Category <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="ageCategory"
                       value={formData.ageCategory}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="">Select Age Category</option>
                       <option value="18-24">18-24</option>
@@ -580,14 +607,14 @@ export default function Register() {
 
                   {/* Blood Group */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Blood Group <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="bloodGroup"
                       value={formData.bloodGroup}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="">Select Blood Group</option>
                       <option value="A+">A+</option>
@@ -603,7 +630,7 @@ export default function Register() {
 
                   {/* Profile Photo Upload */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Profile Photo Upload <span className="text-xs text-gray-500">(ID Badge used)</span>
                     </label>
                     <div className="relative">
@@ -616,7 +643,7 @@ export default function Register() {
                       />
                       <label
                         htmlFor="profile-photo"
-                        className="flex items-center justify-center h-12 w-full rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 px-4 text-sm text-gray-600 cursor-pointer hover:border-black hover:bg-gray-100 transition-all"
+                        className="flex items-center justify-center h-11 sm:h-12 w-full rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 px-4 text-sm text-gray-600 cursor-pointer hover:border-black hover:bg-gray-100 transition-all"
                       >
                         <Upload className="mr-2 h-5 w-5" />
                         {formData.profilePhoto ? formData.profilePhoto.name : 'Upload Profile Photo'}
@@ -627,14 +654,14 @@ export default function Register() {
 
                   {/* VARA WhatsApp Group */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Are you a part of VARA WhatsApp group? <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="varaWhatsappGroup"
                       value={formData.varaWhatsappGroup}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="">Select</option>
                       <option value="Yes">Yes</option>
@@ -644,14 +671,14 @@ export default function Register() {
 
                   {/* Admin Assignment */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Select Admin <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="assignedAdminId"
                       value={formData.assignedAdminId}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                       disabled={loadingAdmins}
                     >
                       <option value="">Select Admin</option>
@@ -675,7 +702,7 @@ export default function Register() {
                   
                   {/* Company Name */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Company Name <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -684,13 +711,13 @@ export default function Register() {
                       value={formData.companyName}
                       onChange={handleInputChange}
                       placeholder="Enter your company name"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
 
                   {/* Job Title */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Job Title / Designation <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -699,20 +726,20 @@ export default function Register() {
                       value={formData.jobTitle}
                       onChange={handleInputChange}
                       placeholder="Enter your job title"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
 
                   {/* Visa Status */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Visa Status <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="visaStatus"
                       value={formData.visaStatus}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="">Select Visa Status</option>
                       <option value="Student Visa">Student Visa</option>
@@ -728,7 +755,7 @@ export default function Register() {
                   {/* Years and Months in UAE */}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                         Years in UAE <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -739,18 +766,18 @@ export default function Register() {
                         min="0"
                         max="100"
                         placeholder="0"
-                        className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                        className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                         Months <span className="text-red-500">*</span>
                       </label>
                       <select
                         name="monthsInUAE"
                         value={formData.monthsInUAE}
                         onChange={handleInputChange}
-                        className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                        className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                       >
                         <option value="">Select</option>
                         {[...Array(12)].map((_, i) => (
@@ -762,7 +789,7 @@ export default function Register() {
 
                   {/* Total Industry Experience */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Total Industry Experience (Years) <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -773,13 +800,13 @@ export default function Register() {
                       min="0"
                       max="100"
                       placeholder="0"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
 
                   {/* Primary Area of Work */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Primary Area of Work <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -788,7 +815,7 @@ export default function Register() {
                       value={formData.primaryAreaOfWork}
                       onChange={handleInputChange}
                       placeholder="e.g., Design, Marketing, Development"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
                 </div>
@@ -808,7 +835,7 @@ export default function Register() {
                       {skillsetOptions.map((skill) => (
                         <label
                           key={skill}
-                          className="flex items-center p-3 rounded-lg border border-gray-300 cursor-pointer hover:border-black hover:bg-gray-50 transition-all"
+                          className="flex items-center p-2.5 sm:p-3 rounded-lg border border-gray-300 cursor-pointer hover:border-black hover:bg-gray-50 transition-all"
                         >
                           <input
                             type="checkbox"
@@ -824,7 +851,7 @@ export default function Register() {
 
                   {/* Other Skills */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Other Skills
                     </label>
                     <input
@@ -833,13 +860,13 @@ export default function Register() {
                       value={formData.otherSkill}
                       onChange={handleInputChange}
                       placeholder="Enter other skills (separate by commas)"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
 
                   {/* Portfolio Link */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Portfolio Link<span className="text-red-500 ml-1">*</span>
                     </label>
                     <input
@@ -848,7 +875,7 @@ export default function Register() {
                       value={formData.portfolioLink}
                       onChange={handleInputChange}
                       placeholder="https://behance.net/yourportfolio or Google Drive link"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                       required
                     />
                     <p className="text-xs text-gray-500 mt-1">Required: Behance, Google Drive, Website, etc. Must start with http:// or https://</p>
@@ -863,14 +890,14 @@ export default function Register() {
                   
                   {/* Interested in Volunteering */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Are you interested in Volunteering for VARA events? <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="interestedInVolunteering"
                       value={formData.interestedInVolunteering}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="">Select</option>
                       <option value="Yes">Yes</option>
@@ -888,7 +915,7 @@ export default function Register() {
                         {volunteeringOptions.map((area) => (
                           <label
                             key={area}
-                            className="flex items-center p-3 rounded-lg border border-gray-300 cursor-pointer hover:border-black hover:bg-gray-50 transition-all"
+                            className="flex items-center p-2.5 sm:p-3 rounded-lg border border-gray-300 cursor-pointer hover:border-black hover:bg-gray-50 transition-all"
                           >
                             <input
                               type="checkbox"
@@ -912,14 +939,14 @@ export default function Register() {
                   
                   {/* Country */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Country of Residence <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="country"
                       value={formData.country}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="UAE">UAE</option>
                     </select>
@@ -927,14 +954,14 @@ export default function Register() {
 
                   {/* Emirate */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Emirate You Reside In <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="emirate"
                       value={formData.emirate}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="">Select Emirate</option>
                       <option value="Abu Dhabi">Abu Dhabi</option>
@@ -949,7 +976,7 @@ export default function Register() {
 
                   {/* Area Name */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Area Name <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -958,13 +985,13 @@ export default function Register() {
                       value={formData.areaName}
                       onChange={handleInputChange}
                       placeholder="Enter area name"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
 
                   {/* Contact Number */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Contact Number <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -973,13 +1000,13 @@ export default function Register() {
                       value={formData.contactNumber}
                       onChange={handleInputChange}
                       placeholder="50 123 4567"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
 
                   {/* WhatsApp Number */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       WhatsApp Number <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -988,13 +1015,13 @@ export default function Register() {
                       value={formData.whatsappNumber}
                       onChange={handleInputChange}
                       placeholder="50 123 4567"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
 
                   {/* Email */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Email <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -1003,13 +1030,13 @@ export default function Register() {
                       value={formData.email}
                       onChange={handleInputChange}
                       placeholder="your.email@example.com"
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     />
                   </div>
 
                   {/* Password */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Create Password <span className="text-red-500">*</span>
                     </label>
                     <div className="relative">
@@ -1019,21 +1046,21 @@ export default function Register() {
                         value={formData.password}
                         onChange={handleInputChange}
                         placeholder="Enter password (min 6 characters)"
-                        className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 pr-12 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                        className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 pr-10 sm:pr-12 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 transition-colors"
                       >
-                        {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                        {showPassword ? <EyeOff className="w-4 h-4 sm:w-5 sm:h-5" /> : <Eye className="w-4 h-4 sm:w-5 sm:h-5" />}
                       </button>
                     </div>
                   </div>
 
                   {/* Confirm Password */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Confirm Password <span className="text-red-500">*</span>
                     </label>
                     <div className="relative">
@@ -1043,28 +1070,28 @@ export default function Register() {
                         value={formData.confirmPassword}
                         onChange={handleInputChange}
                         placeholder="Confirm your password"
-                        className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 pr-12 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                        className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 pr-10 sm:pr-12 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                         className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 transition-colors"
                       >
-                        {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                        {showConfirmPassword ? <EyeOff className="w-4 h-4 sm:w-5 sm:h-5" /> : <Eye className="w-4 h-4 sm:w-5 sm:h-5" />}
                       </button>
                     </div>
                   </div>
 
                   {/* Kerala District */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Which District in Kerala? <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="keralaDistrict"
                       value={formData.keralaDistrict}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="">Select District</option>
                       {keralaDistricts.map((district) => (
@@ -1075,14 +1102,14 @@ export default function Register() {
 
                   {/* Proceed with Membership Fee */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Proceed with Membership Fee? <span className="text-red-500">*</span>
                     </label>
                     <select
                       name="proceedWithMembershipFee"
                       value={formData.proceedWithMembershipFee}
                       onChange={handleInputChange}
-                      className="h-12 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
                     >
                       <option value="">Select</option>
                       <option value="Yes">Yes</option>
@@ -1092,7 +1119,7 @@ export default function Register() {
 
                   {/* Message */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
                       Message (Optional)
                     </label>
                     <textarea
@@ -1113,7 +1140,7 @@ export default function Register() {
                   <button
                     type="button"
                     onClick={handlePrevious}
-                    className="flex items-center gap-2 px-6 py-3 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                    className="flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     Previous
@@ -1124,7 +1151,7 @@ export default function Register() {
                   <button
                     type="button"
                     onClick={handleNext}
-                    className="flex items-center gap-2 px-6 py-3 rounded-lg bg-black text-sm font-semibold text-white hover:bg-gray-800 transition-all ml-auto"
+                    className="flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm rounded-lg bg-black text-sm font-semibold text-white hover:bg-gray-800 transition-all ml-auto"
                   >
                     Next
                     <ChevronRight className="w-4 h-4" />
@@ -1133,7 +1160,7 @@ export default function Register() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex items-center gap-2 px-6 py-3 rounded-lg bg-black text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all ml-auto"
+                    className="flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm rounded-lg bg-black text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all ml-auto"
                   >
                     {isSubmitting ? 'Submitting...' : 'Submit Registration'}
                     <Check className="w-4 h-4" />
@@ -1144,7 +1171,7 @@ export default function Register() {
           </div>
 
           {/* Sign In Link */}
-          <div className="mt-8 text-center text-sm text-gray-600">
+          <div className="mt-3 sm:mt-4 md:mt-6 text-center text-xs sm:text-sm text-gray-600 px-3 sm:px-4">
             Already have an account?{' '}
             <Link to="/login" className="font-semibold text-black hover:underline transition-all">
               Sign in
@@ -1155,3 +1182,6 @@ export default function Register() {
     </div>
   );
 }
+
+
+
