@@ -176,6 +176,9 @@ export const getMemberById = async (memberId: string) => {
 
 // Get member by user ID
 export const getMemberByUserId = async (userId: string) => {
+  console.log('\n📋 === FETCHING MEMBER BY USER ID ===');
+  console.log('User ID:', userId);
+  
   const { data, error } = await supabaseAdmin
     .from('member_profiles')
     .select(`
@@ -186,17 +189,30 @@ export const getMemberByUserId = async (userId: string) => {
         joined_date,
         expiry_date,
         membership_types (
+          id,
           name,
           category,
           price_aed,
-          benefits
+          benefits,
+          duration_months
         )
       )
     `)
     .eq('user_id', userId)
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error('❌ Error fetching member by user ID:', error);
+    throw error;
+  }
+  
+  console.log('✅ Member Profile Found:', data?.member_id);
+  console.log('✅ Memberships Count:', data?.memberships?.length || 0);
+  if (data?.memberships && data.memberships.length > 0) {
+    console.log('✅ First Membership:', data.memberships[0]);
+    console.log('✅ Membership Type:', data.memberships[0].membership_types);
+  }
+  
   return data;
 };
 

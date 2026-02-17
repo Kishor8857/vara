@@ -53,12 +53,14 @@ export const authAPI = {
 export const membersAPI = {
   getAll: (params?: { status?: string; membership_type?: string; search?: string }) => 
     api.get('/members', { params }),
-  getById: (id: string) => api.get(`/members/${id}`),
+  getProfile: () => api.get('/members/me/profile'),
+  getById: (id: string) => 
+    api.get(`/members/${id}`),
   create: (data: Record<string, unknown>) => api.post('/members', data),
   update: (id: string, data: Record<string, unknown>) => api.put(`/members/${id}`, data),
   delete: (id: string) => api.delete(`/members/${id}`),
   getStats: () => api.get('/members/stats'),
-  getMembershipTypes: () => api.get('/members/membership-types'),
+  getMembershipTypes: () => api.get('/members/types'),
 };
 
 // ============ APPLICATIONS API ============

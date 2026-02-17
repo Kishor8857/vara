@@ -44,21 +44,7 @@ router.get('/types', async (req: Request, res: Response) => {
   }
 });
 
-// Get member by member ID
-router.get('/:memberId', authenticateToken, async (req: Request, res: Response) => {
-  try {
-    const { memberId } = req.params;
-    const member = await memberService.getMemberById(memberId);
-    if (!member) {
-      return res.status(404).json({ success: false, message: 'Member not found' });
-    }
-    res.json({ success: true, data: member });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-// Get current user's member profile
+// Get current user's member profile (must come before /:memberId to avoid matching "me" as memberId)
 router.get('/me/profile', authenticateToken, async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
@@ -68,6 +54,20 @@ router.get('/me/profile', authenticateToken, async (req: Request, res: Response)
     const member = await memberService.getMemberByUserId(userId);
     if (!member) {
       return res.status(404).json({ success: false, message: 'Member profile not found' });
+    }
+    res.json({ success: true, data: member });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Get member by member ID
+router.get('/:memberId', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const { memberId } = req.params;
+    const member = await memberService.getMemberById(memberId);
+    if (!member) {
+      return res.status(404).json({ success: false, message: 'Member not found' });
     }
     res.json({ success: true, data: member });
   } catch (error: any) {

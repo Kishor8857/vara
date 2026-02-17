@@ -680,6 +680,7 @@ export interface Announcement {
   status: 'draft' | 'published';
   created_at?: string;
   expiry_date?: string | null;
+  registration_link?: string;
 }
 
 // Admin: Create announcement (status can be draft or published)
@@ -695,6 +696,7 @@ export const createAnnouncement = async (announcement: Announcement, adminId?: s
       type: announcement.type || 'general',
       status: announcement.status || 'draft',
       expiry_date: announcement.expiry_date || null,
+      registration_link: announcement.registration_link || null,
       created_by: adminId || null,
     }])
     .select()
@@ -760,7 +762,7 @@ export const getPublishedAnnouncements = async () => {
   const today = new Date().toISOString().split('T')[0];
   const { data, error } = await supabaseAdmin
     .from('announcements')
-    .select('id, title, message, priority, type, status, created_at, expiry_date')
+    .select('id, title, message, priority, type, status, created_at, expiry_date, registration_link')
     .eq('status', 'published')
     .gte('expiry_date', today)
     .order('created_at', { ascending: false });
@@ -773,7 +775,7 @@ export const getPublishedAnnouncements = async () => {
 export const getPublishedAnnouncementById = async (id: string) => {
   const { data, error } = await supabaseAdmin
     .from('announcements')
-    .select('id, title, message, priority, type, status, created_at, expiry_date')
+    .select('id, title, message, priority, type, status, created_at, expiry_date, registration_link')
     .eq('id', id)
     .eq('status', 'published')
     .gte('expiry_date', new Date().toISOString().split('T')[0])

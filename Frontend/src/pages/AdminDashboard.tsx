@@ -63,6 +63,7 @@ import {
   DollarSign,
   RefreshCw,
   MoreVertical,
+  UserCheck,
 } from 'lucide-react';
 
 // Types
@@ -74,6 +75,17 @@ interface AdminProfile {
   department: string;
   avatarUrl?: string;
   adminSince: string;
+  memberId?: string;
+}
+
+interface Membership {
+  id?: string;
+  type?: string;
+  category?: string;
+  status?: string;
+  joinedDate?: string;
+  expiryDate?: string;
+  benefits?: string[];
 }
 
 interface MemberAccount {
@@ -261,6 +273,7 @@ interface BalanceSheetItem {
     status: 'draft' | 'published';
     createdAt: string;
     expiryDate?: string;
+    registrationLink?: string;
   }
 
   interface Job {
@@ -326,6 +339,18 @@ const initialAdminProfile: AdminProfile = {
   role: '',
   department: '',
   adminSince: '',
+  memberId: '',
+};
+
+// Initial membership state
+const initialMembership: Membership = {
+  id: '',
+  type: '',
+  category: '',
+  status: '',
+  joinedDate: '',
+  expiryDate: '',
+  benefits: [],
 };
 
 // Member accounts - fetched from database
@@ -585,6 +610,10 @@ export default function AdminDashboard() {
 
   // Admin profile state
   const [adminProfile, setAdminProfile] = useState<AdminProfile>(initialAdminProfile);
+  
+  // Admin membership state
+  const [membership, setMembership] = useState<Membership>(initialMembership);
+  const [showIdCard, setShowIdCard] = useState(false);
 
   // Event banner preview state
   const [eventBannerPreview, setEventBannerPreview] = useState<string | null>(null);
@@ -703,6 +732,7 @@ export default function AdminDashboard() {
       // Fetch all data in parallel
       const [
         adminProfileRes,
+        membershipRes,
         membersRes,
         applicationsRes,
         incomeRes,
@@ -715,6 +745,7 @@ export default function AdminDashboard() {
         pendingUsersRes,
       ] = await Promise.allSettled([
         adminAPI.getProfile(),
+        membersAPI.getProfile(), // Fetch admin's membership data
         membersAPI.getAll(),
         applicationsAPI.getAll({ status: 'pending' }),
         adminAPI.getIncomeRecords(),
@@ -737,8 +768,32 @@ export default function AdminDashboard() {
           role: profile.role || '',
           department: profile.department || '',
           adminSince: profile.admin_since ? new Date(profile.admin_since).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'N/A',
+          memberId: profile.member_id || '',
         });
         console.log('✅ Admin profile loaded:', profile);
+      }
+
+      // Update admin membership
+      if (membershipRes.status === 'fulfilled' && membershipRes.value.data?.data) {
+        const memberData = membershipRes.value.data.data;
+        if (memberData.memberships && Array.isArray(memberData.memberships) && memberData.memberships.length > 0) {
+          const activeMembership = memberData.memberships[0];
+          setMembership({
+            id: activeMembership.id || '',
+            type: activeMembership.membership_types?.name || '',
+            category: activeMembership.membership_types?.category || '',
+            status: activeMembership.status || 'pending',
+            joinedDate: activeMembership.joined_date || '',
+            expiryDate: activeMembership.expiry_date || '',
+            benefits: activeMembership.membership_types?.benefits || [],
+          });
+          // Update adminProfile with memberId if available
+          setAdminProfile(prev => ({
+            ...prev,
+            memberId: memberData.member_id || prev.memberId,
+          }));
+        }
+        console.log('✅ Admin membership loaded:', memberData);
       }
 
       // Update members
@@ -810,9 +865,24 @@ export default function AdminDashboard() {
         setPendingUsers(pendingUsersRes.value.data.data);
       }
 
-      // Update events
+      // Update events - map snake_case to camelCase
       if (eventsRes.status === 'fulfilled' && eventsRes.value.data?.data) {
-        setEvents(eventsRes.value.data.data);
+        const transformedEvents = eventsRes.value.data.data.map((event: any) => ({
+          id: event.id,
+          title: event.title,
+          description: event.description,
+          date: event.date,
+          time: event.time,
+          location: event.location,
+          registrationLink: event.registration_link,
+          maxParticipants: event.max_participants,
+          category: event.category,
+          bannerImage: event.banner_image,
+          status: event.status,
+          type: event.type,
+          createdAt: event.created_at,
+        }));
+        setEvents(transformedEvents);
       }
 
       // Update announcements
@@ -826,6 +896,7 @@ export default function AdminDashboard() {
           status: announcement.status,
           createdAt: announcement.created_at,
           expiryDate: announcement.expiry_date,
+          registrationLink: announcement.registration_link,
         }));
         setAnnouncements(transformedAnnouncements);
       }
@@ -1178,6 +1249,7 @@ export default function AdminDashboard() {
         priority: formData.get('priority') as 'high' | 'medium' | 'low',
         type: formData.get('type') as 'news' | 'alert' | 'update' | 'general',
         expiry_date: formData.get('expiryDate') as string || null,
+        registration_link: formData.get('registrationLink') as string || null,
         status: 'draft',
         date: new Date().toISOString().split('T')[0], // Add current date
         content: formData.get('message') as string, // Announcements table uses 'content' field
@@ -1198,6 +1270,7 @@ export default function AdminDashboard() {
         expiryDate: apiData.expiry_date || undefined,
         status: apiData.status,
         createdAt: apiData.created_at || new Date().toISOString().split('T')[0],
+        registrationLink: apiData.registration_link || undefined,
       };
       setAnnouncements([createdAnnouncement, ...announcements]);
       
@@ -2022,10 +2095,19 @@ export default function AdminDashboard() {
                         <p className={`text-base font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{adminProfile.department || 'Not assigned'}</p>
                       </div>
 
-                      <button className={`w-full mt-4 px-5 py-3 rounded-xl font-medium text-sm transition-all duration-300 ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10 border border-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200 border border-gray-200'}`}>
-                        <Settings className="w-4 h-4 inline mr-2" />
-                        Edit Profile
-                      </button>
+                      <div className="flex gap-3 mt-4">
+                        <button className={`flex-1 px-5 py-3 rounded-xl font-medium text-sm transition-all duration-300 ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10 border border-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200 border border-gray-200'}`}>
+                          <Settings className="w-4 h-4 inline mr-2" />
+                          Edit Profile
+                        </button>
+                        <button 
+                          onClick={() => setShowIdCard(true)}
+                          className={`flex-1 px-5 py-3 rounded-xl font-medium text-sm transition-all duration-300 ${isDarkMode ? 'bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 border border-blue-500/30' : 'bg-blue-100 text-blue-900 hover:bg-blue-200 border border-blue-200'}`}
+                        >
+                          <UserCheck className="w-4 h-4 inline mr-2" />
+                          View ID Card
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -4961,6 +5043,10 @@ export default function AdminDashboard() {
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Expiry Date (Optional)</label>
                 <input type="date" name="expiryDate" className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-orange-500' : 'bg-white border-gray-200 text-gray-900 focus:border-orange-500'}`} />
               </div>
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Registration/Action Link (Optional)</label>
+                <input type="url" name="registrationLink" placeholder="https://example.com/registration" className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-orange-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-orange-500 placeholder:text-gray-400'}`} />
+              </div>
               <div className="flex gap-3 pt-4">
                 <button type="button" onClick={() => setShowAddAnnouncementModal(false)} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
                   Cancel
@@ -6464,6 +6550,168 @@ export default function AdminDashboard() {
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin ID Card Modal */}
+      {showIdCard && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" onClick={() => setShowIdCard(false)}></div>
+          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <button 
+              onClick={() => setShowIdCard(false)}
+              className="sticky top-0 left-full mb-2 text-white hover:text-gray-300 transition-colors z-10"
+            >
+              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            
+            {/* ID Card Design */}
+            <div className="relative bg-[#0047BB] rounded-2xl overflow-hidden shadow-2xl aspect-[3/4] min-h-[600px]">
+              {/* Header */}
+              <div className="absolute top-0 left-0 right-0 p-8">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light mb-1">THE CREATIVE</p>
+                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light mb-1">MALAYALI</p>
+                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light mb-1">DESIGNERS</p>
+                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light">OF UAE</p>
+                  </div>
+                  <div className="w-20 h-20 rounded-full border-2 border-[#4A9FFF] flex items-center justify-center">
+                    <div className="text-center">
+                      <p className="text-[#4A9FFF] text-xs font-bold">VARA</p>
+                      <p className="text-[#4A9FFF] text-[8px]">നാര</p>
+                    </div>
+                  </div>
+                </div>
+                {/* Membership ID */}
+                <div className="mt-6 bg-[#FFD700] bg-opacity-20 rounded-lg p-2 inline-block">
+                  <p className="text-[#FFD700] text-xs uppercase tracking-wider font-bold">ID: {membership.id || adminProfile.memberId || 'N/A'}</p>
+                </div>
+              </div>
+
+              {/* Main Content */}
+              <div className="absolute top-40 left-0 right-0 px-8">
+                {/* Heading and Text Layout */}
+                <div className="flex items-start justify-between gap-4 mb-8">
+                  <div className="flex-1">
+                    <h1 className="text-6xl font-black mb-2">
+                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>Be</span>
+                    </h1>
+                    <h1 className="text-6xl font-black mb-2">
+                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>a </span>
+                      <span className="text-[#FFD700]" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>varafied</span>
+                      <span className="inline-block w-10 h-10 bg-[#FFD700] rounded-lg ml-2 align-middle"></span>
+                    </h1>
+                    <h1 className="text-6xl font-black">
+                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>member</span>
+                    </h1>
+                  </div>
+                  
+                  <div className="flex items-start pt-4">
+                    <p className="text-white text-sm max-w-xs text-right">
+                      Official inauguration of verified<br />
+                      Membership Registration
+                    </p>
+                  </div>
+                </div>
+
+                {/* Member Photo Section */}
+                <div className="flex items-end gap-6 mb-8">
+                  <div className="relative">
+                    {/* Yellow decorative shape behind photo */}
+                    <div className="absolute -left-4 top-4 w-32 h-32 bg-[#FFD700] rounded-[40px] transform rotate-12"></div>
+                    <div className="relative w-32 h-32 rounded-[40px] overflow-hidden bg-white z-10">
+                      <div className="w-full h-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center">
+                        <Shield className="w-16 h-16 text-white" />
+                      </div>
+                    </div>
+                    <div className="mt-3">
+                      <p className="text-white text-lg font-bold">{adminProfile.name.toUpperCase()}</p>
+                      <p className="text-[#4A9FFF] text-xs uppercase tracking-wider">{membership.type || membership.category || adminProfile.role.toUpperCase()}</p>
+                    </div>
+                  </div>
+
+                  {/* Date Info - From Database */}
+                  <div className="flex-1 grid grid-cols-2 gap-4">
+                    <div className="border-2 border-[#4A9FFF] rounded-xl p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="w-8 h-8 rounded-full border-2 border-[#4A9FFF]"></div>
+                        <div className="w-8 h-8 border-2 border-[#4A9FFF] rounded-lg"></div>
+                      </div>
+                      <p className="text-white text-xs uppercase mb-1">STARTS</p>
+                      <p className="text-white text-xs uppercase mb-1">ON</p>
+                      <p className="text-white text-xs uppercase mb-2">
+                        {membership.joinedDate 
+                          ? new Date(membership.joinedDate).toLocaleString('en-US', { month: 'long' })
+                          : 'N/A'}
+                      </p>
+                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">
+                        {membership.joinedDate 
+                          ? new Date(membership.joinedDate).getDate()
+                          : '--'}
+                      </p>
+                      <p className="text-white text-xs uppercase mt-1">
+                        {membership.joinedDate 
+                          ? new Date(membership.joinedDate).getFullYear()
+                          : 'N/A'}
+                      </p>
+                    </div>
+
+                    <div className="border-2 border-[#4A9FFF] rounded-xl p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="w-8 h-8 border-2 border-[#4A9FFF] rounded-full"></div>
+                        <div className="w-8 h-8 border-2 border-[#4A9FFF]" style={{ borderRadius: '40% 60% 70% 30% / 40% 50% 60% 50%' }}></div>
+                      </div>
+                      <p className="text-white text-xs uppercase mb-1">ENDS</p>
+                      <p className="text-white text-xs uppercase mb-1">ON</p>
+                      <p className="text-white text-xs uppercase mb-2">
+                        {membership.expiryDate 
+                          ? new Date(membership.expiryDate).toLocaleString('en-US', { month: 'long' })
+                          : 'N/A'}
+                      </p>
+                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">
+                        {membership.expiryDate 
+                          ? new Date(membership.expiryDate).getDate()
+                          : '--'}
+                      </p>
+                      <p className="text-white text-xs uppercase mt-1">
+                        {membership.expiryDate 
+                          ? new Date(membership.expiryDate).getFullYear()
+                          : 'N/A'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="absolute bottom-8 left-8 right-8">
+                <p className="text-white text-sm mb-1">For more info</p>
+                <div className="flex items-center justify-between">
+                  <p className="text-white font-bold text-lg">www.varauae.com</p>
+                  <div className="flex gap-2 text-[#4A9FFF] text-xs">
+                    <span>f</span>
+                    <span>@</span>
+                    <span>e:</span>
+                    <span>d</span>
+                    <span>in</span>
+                    <span>@varauae</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Decorative dots pattern */}
+              <div className="absolute left-8 top-1/2 transform -translate-y-1/2">
+                <div className="grid grid-cols-3 gap-2">
+                  {[...Array(15)].map((_, i) => (
+                    <div key={i} className={`w-3 h-3 rounded-full ${i < 12 ? 'bg-[#4A9FFF]' : 'bg-[#FFD700]'}`}></div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>

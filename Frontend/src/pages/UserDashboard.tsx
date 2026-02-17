@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { authAPI, eventsAPI, jobsAPI } from '../utils/api';
+import { authAPI, eventsAPI, jobsAPI, membersAPI } from '../utils/api';
 import {
   User,
   Mail,
@@ -48,6 +48,7 @@ import {
 
 // Types
 interface UserProfile {
+  memberId?: string;
   fullName: string;
   gender: string;
   ageCategory: string;
@@ -108,6 +109,7 @@ interface Announcement {
   content: string;
   date: string;
   priority: 'high' | 'medium' | 'low';
+  registration_link?: string;
 }
 
 interface Job {
@@ -127,6 +129,7 @@ interface Job {
 
 // User profile - fetched from database
 const mockUser: UserProfile = {
+  memberId: '',
   fullName: '',
   gender: '',
   ageCategory: '',
@@ -184,9 +187,12 @@ const navItems = [
 ];
 
 // Calculate membership progress
-const calculateMembershipProgress = () => {
-  const start = new Date('2023-01-15');
-  const end = new Date('2025-12-31');
+const calculateMembershipProgress = (membership: Membership) => {
+  if (!membership.joinedDate || !membership.expiryDate) {
+    return 0;
+  }
+  const start = new Date(membership.joinedDate);
+  const end = new Date(membership.expiryDate);
   const now = new Date();
   const total = end.getTime() - start.getTime();
   const elapsed = now.getTime() - start.getTime();
@@ -194,8 +200,11 @@ const calculateMembershipProgress = () => {
 };
 
 // Calculate days until membership expiry
-const calculateDaysUntilExpiry = () => {
-  const expiryDate = new Date('2025-12-31');
+const calculateDaysUntilExpiry = (membership: Membership) => {
+  if (!membership.expiryDate) {
+    return 0;
+  }
+  const expiryDate = new Date(membership.expiryDate);
   const now = new Date();
   const timeDiff = expiryDate.getTime() - now.getTime();
   const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
@@ -220,6 +229,9 @@ export default function UserDashboard() {
   const [events, setEvents] = useState<Event[]>(mockEvents);
   const [announcements, setAnnouncements] = useState<Announcement[]>(mockAnnouncements);
   const [jobs, setJobs] = useState<Job[]>(mockJobs);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const [photoError, setPhotoError] = useState(false);
 
   // Profile completion calculation
   const calculateProfileCompletion = () => {
@@ -228,9 +240,26 @@ export default function UserDashboard() {
     return (filled / fields.length) * 100;
   };
 
+  // Construct proper Supabase storage URL for profile photos
+  const constructSupabaseImageUrl = (photoUrl: string | null): string | null => {
+    if (!photoUrl) return null;
+    
+    // If it's already a full URL, return as-is
+    if (photoUrl.startsWith('http')) {
+      console.log('✅ URL already complete:', photoUrl);
+      return photoUrl;
+    }
+    
+    // If it's just a filename, construct the full URL
+    const supabaseUrl = 'https://nxyjkwbrbgpctjlkonoi.supabase.co'; // Your Supabase URL
+    const fullUrl = `${supabaseUrl}/storage/v1/object/public/profiles/${photoUrl}`;
+    console.log('🔧 Constructed URL:', fullUrl);
+    return fullUrl;
+  };
+
   // Calculate membership expiry
-  const membershipProgress = calculateMembershipProgress();
-  const daysUntilExpiry = calculateDaysUntilExpiry();
+  const membershipProgress = calculateMembershipProgress(membership);
+  const daysUntilExpiry = calculateDaysUntilExpiry(membership);
   const profileCompletion = calculateProfileCompletion();
 
   // Fetch data from API
@@ -238,47 +267,92 @@ export default function UserDashboard() {
     try {
       setIsLoading(true);
       
-      // If member profile is available from auth store, use it
-      if (authUser?.memberProfile) {
-        const memberProfile = authUser.memberProfile;
+      // Fetch member profile and membership data from backend
+      let memberProfileData = null;
+      
+      // Try to fetch from API first
+      try {
+        const memberRes = await membersAPI.getProfile();
+        memberProfileData = memberRes.data?.data;
+        console.log('✅ Member Profile Data:', memberProfileData);
+        console.log('✅ Memberships:', memberProfileData?.memberships);
+      } catch (error) {
+        console.log('❌ Could not fetch from API, using auth store data', error?.message);
+        // Fallback to auth store if API call fails
+        memberProfileData = authUser?.memberProfile;
+      }
+
+      // If member profile is available, use it
+      if (memberProfileData) {
         setUserProfile({
-          fullName: memberProfile.full_name || '',
-          gender: memberProfile.gender || '',
-          ageCategory: memberProfile.age_category || '',
-          bloodGroup: memberProfile.blood_group || '',
-          varaWhatsappGroup: memberProfile.vara_whatsapp_group ? 'yes' : 'no',
-          companyName: memberProfile.company_name || '',
-          jobTitle: memberProfile.job_title || '',
-          visaStatus: memberProfile.visa_status || '',
-          yearsInUAE: memberProfile.years_in_uae?.toString() || '',
-          monthsInUAE: memberProfile.months_in_uae?.toString() || '',
-          totalIndustryExperience: memberProfile.total_industry_experience || '',
-          primaryAreaOfWork: memberProfile.primary_area_of_work || '',
-          skillsets: memberProfile.skillsets || [],
-          portfolioLink: memberProfile.portfolio_link || '',
-          interestedInVolunteering: memberProfile.interested_in_volunteering ? 'yes' : 'no',
-          volunteeringAreas: memberProfile.volunteering_areas || [],
-          country: memberProfile.country || '',
-          emirate: memberProfile.emirate || '',
-          areaName: memberProfile.area_name || '',
-          contactNumber: memberProfile.contact_number || '',
-          whatsappNumber: memberProfile.whatsapp_number || '',
-          email: memberProfile.email || authUser.email || '',
-          keralaDistrict: memberProfile.kerala_district || '',
-          proceedWithMembershipFee: memberProfile.proceed_with_membership_fee ? 'yes' : 'no',
-          memberSince: memberProfile.created_at || '',
-          avatarUrl: memberProfile.profile_photo || '',
+          memberId: memberProfileData.member_id || memberProfileData.id || '',
+          fullName: memberProfileData.full_name || '',
+          gender: memberProfileData.gender || '',
+          ageCategory: memberProfileData.age_category || '',
+          bloodGroup: memberProfileData.blood_group || '',
+          varaWhatsappGroup: memberProfileData.vara_whatsapp_group ? 'yes' : 'no',
+          companyName: memberProfileData.company_name || '',
+          jobTitle: memberProfileData.job_title || '',
+          visaStatus: memberProfileData.visa_status || '',
+          yearsInUAE: memberProfileData.years_in_uae?.toString() || '',
+          monthsInUAE: memberProfileData.months_in_uae?.toString() || '',
+          totalIndustryExperience: memberProfileData.total_industry_experience || '',
+          primaryAreaOfWork: memberProfileData.primary_area_of_work || '',
+          skillsets: memberProfileData.skillsets || [],
+          portfolioLink: memberProfileData.portfolio_link || '',
+          interestedInVolunteering: memberProfileData.interested_in_volunteering ? 'yes' : 'no',
+          volunteeringAreas: memberProfileData.volunteering_areas || [],
+          country: memberProfileData.country || '',
+          emirate: memberProfileData.emirate || '',
+          areaName: memberProfileData.area_name || '',
+          contactNumber: memberProfileData.contact_number || '',
+          whatsappNumber: memberProfileData.whatsapp_number || '',
+          email: memberProfileData.email || authUser?.email || '',
+          keralaDistrict: memberProfileData.kerala_district || '',
+          proceedWithMembershipFee: memberProfileData.proceed_with_membership_fee ? 'yes' : 'no',
+          memberSince: memberProfileData.created_at || '',
+          avatarUrl: memberProfileData.profile_photo_url || memberProfileData.profile_photo || '',
         });
 
-        // Set membership from member profile
-        if (memberProfile.memberships && memberProfile.memberships.length > 0) {
-          const activeMembership = memberProfile.memberships[0];
+        // Extract and set profile photo URL
+        const photoUrl = memberProfileData.profile_photo_url || memberProfileData.profile_photo;
+        if (photoUrl) {
+          console.log('📸 Profile photo URL found:', photoUrl);
+          const properUrl = constructSupabaseImageUrl(photoUrl);
+          setProfilePhotoUrl(properUrl);
+        } else {
+          console.log('ℹ️ No profile photo URL found, will use default icon');
+          setProfilePhotoUrl(null);
+        }
+
+        // Fetch and set membership details from database
+        if (memberProfileData.memberships && Array.isArray(memberProfileData.memberships) && memberProfileData.memberships.length > 0) {
+          const activeMembership = memberProfileData.memberships[0];
+          const membershipType = activeMembership.membership_types || {};
+          
+          console.log('✅ Active Membership:', activeMembership);
+          console.log('✅ Membership Type:', membershipType);
+          
           setMembership({
-            id: activeMembership.id,
-            status: activeMembership.status,
-            memberSince: activeMembership.joined_date,
-            expiryDate: activeMembership.expiry_date,
-            type: activeMembership.membership_types?.name || 'Standard',
+            id: activeMembership.id || memberProfileData.member_id || memberProfileData.id || '',
+            type: membershipType.name || 'Standard',
+            category: membershipType.category || 'Individual Member',
+            status: activeMembership.status || 'pending',
+            joinedDate: activeMembership.joined_date || '',
+            expiryDate: activeMembership.expiry_date || '',
+            benefits: (membershipType.benefits && Array.isArray(membershipType.benefits)) ? membershipType.benefits : [],
+          });
+        } else {
+          console.log('⚠️ No memberships found for user');
+          // Set a default membership if none exists
+          setMembership({
+            id: memberProfileData.member_id || memberProfileData.id || '',
+            type: 'Standard',
+            category: 'Individual Member',
+            status: 'pending',
+            joinedDate: memberProfileData.created_at || '',
+            expiryDate: '',
+            benefits: [],
           });
         }
       }
@@ -290,26 +364,69 @@ export default function UserDashboard() {
         jobsAPI.getAll({ status: 'published' }),
       ]);
 
-      // Update events
+      // Update events - map snake_case to camelCase
       if (eventsRes.status === 'fulfilled' && eventsRes.value.data?.data) {
-        setEvents(eventsRes.value.data.data);
+        const mappedEvents = eventsRes.value.data.data.map((evt: any) => ({
+          id: evt.id,
+          title: evt.title,
+          description: evt.description,
+          date: evt.date,
+          time: evt.time,
+          location: evt.location,
+          registrationLink: evt.registration_link, // Map snake_case to camelCase
+          status: evt.status,
+          createdAt: evt.created_at,
+          maxParticipants: evt.max_participants,
+          category: evt.category,
+          bannerImage: evt.banner_image,
+          type: evt.type,
+        }));
+        setEvents(mappedEvents);
       }
 
-      // Update announcements
+      // Update announcements - map snake_case to camelCase
       if (announcementsRes.status === 'fulfilled' && announcementsRes.value.data?.data) {
-        setAnnouncements(announcementsRes.value.data.data);
+        const mappedAnnouncements = announcementsRes.value.data.data.map((ann: any) => ({
+          id: ann.id,
+          title: ann.title,
+          content: ann.content || ann.message,
+          date: ann.date,
+          priority: ann.priority,
+          registration_link: ann.registration_link, // Keep snake_case for consistency with existing code
+        }));
+        setAnnouncements(mappedAnnouncements);
       }
 
-      // Update jobs
+      // Update jobs - map snake_case to camelCase
       if (jobsRes.status === 'fulfilled' && jobsRes.value.data?.data) {
-        setJobs(jobsRes.value.data.data);
+        const mappedJobs = jobsRes.value.data.data.map((job: any) => ({
+          id: job.id,
+          jobTitle: job.job_title,
+          description: job.description,
+          role: job.role,
+          applicationLink: job.application_link,
+          applyByDate: job.apply_by_date,
+          location: job.location,
+          employmentType: job.employment_type,
+          experienceLevel: job.experience_level,
+          salary: job.salary,
+          status: job.status,
+          createdAt: job.created_at,
+        }));
+        setJobs(mappedJobs);
       }
     } catch (error) {
       console.error('Error fetching user data:', error);
     } finally {
       setIsLoading(false);
+      
+      // Debug: Log profile photo info to browser console
+      console.log('🎯 PROFILE PHOTO DEBUG INFO:');
+      console.log('📸 profilePhotoUrl state:', profilePhotoUrl);
+      console.log('⚠️ photoError state:', photoError);
+      console.log('📋 userProfile avatarUrl:', userProfile.avatarUrl);
     }
-  }, [authUser]);
+  }, [authUser, profilePhotoUrl]);
 
   useEffect(() => {
     fetchUserData();
@@ -609,10 +726,10 @@ export default function UserDashboard() {
         {/* Quick Stats */}
         <div className="dashboard-grid">
           {[
-            { icon: Award, label: 'Status', value: 'Active', accent: 'from-emerald-500/20 to-emerald-600/5', iconBg: 'bg-emerald-500/15', iconColor: 'text-emerald-400', shadow: 'shadow-emerald-500/10' },
+            { icon: Award, label: 'Status', value: membership.status ? membership.status.charAt(0).toUpperCase() + membership.status.slice(1) : 'Pending', accent: 'from-emerald-500/20 to-emerald-600/5', iconBg: 'bg-emerald-500/15', iconColor: 'text-emerald-400', shadow: 'shadow-emerald-500/10' },
             { icon: Calendar, label: 'Events', value: `${events.length} Upcoming`, accent: 'from-blue-500/20 to-blue-600/5', iconBg: 'bg-blue-500/15', iconColor: 'text-blue-400', shadow: 'shadow-blue-500/10' },
-            { icon: Users, label: 'Member Since', value: 'Jan 2023', accent: 'from-violet-500/20 to-violet-600/5', iconBg: 'bg-violet-500/15', iconColor: 'text-violet-400', shadow: 'shadow-violet-500/10' },
-            { icon: Star, label: 'Plan', value: mockMembership.type, accent: 'from-amber-500/20 to-amber-600/5', iconBg: 'bg-amber-500/15', iconColor: 'text-amber-400', shadow: 'shadow-amber-500/10' },
+            { icon: Users, label: 'Member Since', value: membership.joinedDate ? new Date(membership.joinedDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short' }) : 'N/A', accent: 'from-violet-500/20 to-violet-600/5', iconBg: 'bg-violet-500/15', iconColor: 'text-violet-400', shadow: 'shadow-violet-500/10' },
+            { icon: Star, label: 'Plan', value: membership.type || 'Standard', accent: 'from-amber-500/20 to-amber-600/5', iconBg: 'bg-amber-500/15', iconColor: 'text-amber-400', shadow: 'shadow-amber-500/10' },
           ].map((stat, index) => (
             <div 
               key={index}
@@ -662,9 +779,9 @@ export default function UserDashboard() {
                   <div>
                     <h3 className={`text-xl font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{userProfile.fullName}</h3>
                     <div className="flex items-center gap-3 mt-2">
-                      <span className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>{mockMembership.type} Member</span>
-                      <span className={`px-2.5 py-1 text-xs font-semibold rounded-full shadow-lg ${isDarkMode ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 shadow-emerald-500/20' : 'bg-green-100 text-green-700'}`}>
-                        Active
+                      <span className={`text-sm ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>{membership.type || 'Standard'} Member</span>
+                      <span className={`px-2.5 py-1 text-xs font-semibold rounded-full shadow-lg ${membership.status === 'active' ? (isDarkMode ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 shadow-emerald-500/20' : 'bg-green-100 text-green-700') : membership.status === 'expired' ? (isDarkMode ? 'bg-red-500/20 text-red-400 ring-1 ring-red-500/30 shadow-red-500/20' : 'bg-red-100 text-red-700') : (isDarkMode ? 'bg-amber-500/20 text-amber-400 ring-1 ring-amber-500/30 shadow-amber-500/20' : 'bg-amber-100 text-amber-700')}`}>
+                        {membership.status ? membership.status.charAt(0).toUpperCase() + membership.status.slice(1) : 'Pending'}
                       </span>
                     </div>
                   </div>
@@ -797,8 +914,8 @@ export default function UserDashboard() {
           <div className="dashboard-stack-lg animate-in fade-in slide-in-from-bottom-4 duration-500 pb-6">
             <div className="flex items-center justify-between">
               <h2 className={`text-xl font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Membership Details</h2>
-              <span className={`px-3 py-1.5 rounded-full text-xs font-medium shadow-lg ${isDarkMode ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 shadow-emerald-500/20' : 'bg-green-100 text-green-700'}`}>
-                {mockMembership.status.charAt(0).toUpperCase() + mockMembership.status.slice(1)}
+              <span className={`px-3 py-1.5 rounded-full text-xs font-medium shadow-lg ${membership.status === 'active' ? (isDarkMode ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 shadow-emerald-500/20' : 'bg-green-100 text-green-700') : membership.status === 'expired' ? (isDarkMode ? 'bg-red-500/20 text-red-400 ring-1 ring-red-500/30 shadow-red-500/20' : 'bg-red-100 text-red-700') : (isDarkMode ? 'bg-amber-500/20 text-amber-400 ring-1 ring-amber-500/30 shadow-amber-500/20' : 'bg-amber-100 text-amber-700')}`}>
+                {membership.status ? membership.status.charAt(0).toUpperCase() + membership.status.slice(1) : 'Pending'}
               </span>
             </div>
 
@@ -848,7 +965,7 @@ export default function UserDashboard() {
                         ? isDarkMode ? 'text-orange-300' : 'text-orange-600'
                         : isDarkMode ? 'text-amber-300' : 'text-amber-600'
                     }`}>
-                      Your membership will expire in <span className="font-bold">{daysUntilExpiry} {daysUntilExpiry === 1 ? 'day' : 'days'}</span> on <span className="font-bold">{mockMembership.expiryDate}</span>. Please renew to continue enjoying your benefits.
+                      Your membership will expire in <span className="font-bold">{daysUntilExpiry} {daysUntilExpiry === 1 ? 'day' : 'days'}</span> on <span className="font-bold">{membership.expiryDate ? new Date(membership.expiryDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}</span>. Please renew to continue enjoying your benefits.
                     </p>
                     <div className="flex items-center gap-3">
                       <button className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 hover:scale-105 ${
@@ -906,7 +1023,9 @@ export default function UserDashboard() {
                   </div>
                   <div>
                     <p className={`text-[11px] font-medium uppercase tracking-wider ${isDarkMode ? 'text-white/35' : 'text-gray-500'}`}>Membership ID</p>
-                    <p className={`text-lg font-bold font-mono tracking-wide ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{mockMembership.id}</p>
+                    <p className={`text-lg font-bold font-mono tracking-wide ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                      {userProfile.memberId ? userProfile.memberId : membership.id ? membership.id : 'VARA-' + userProfile.fullName.substring(0, 2).toUpperCase() || 'N/A'}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -915,10 +1034,10 @@ export default function UserDashboard() {
               <div className="dashboard-card-padding-lg">
                 <div className="dashboard-grid-4">
                   {[
-                    { icon: Award, label: 'Membership Type', value: mockMembership.type, iconBg: 'bg-amber-500/15', iconColor: 'text-amber-400' },
-                    { icon: Users, label: 'Category', value: mockMembership.category, iconBg: 'bg-cyan-500/15', iconColor: 'text-cyan-400' },
-                    { icon: Calendar, label: 'Joined Date', value: mockMembership.joinedDate, iconBg: 'bg-emerald-500/15', iconColor: 'text-emerald-400' },
-                    { icon: Clock, label: 'Valid Until', value: mockMembership.expiryDate, iconBg: 'bg-rose-500/15', iconColor: 'text-rose-400' },
+                    { icon: Award, label: 'Membership Type', value: membership.type && membership.type !== '' ? membership.type : 'Loading...', iconBg: 'bg-amber-500/15', iconColor: 'text-amber-400' },
+                    { icon: Users, label: 'Category', value: membership.category && membership.category !== '' ? membership.category : 'Loading...', iconBg: 'bg-cyan-500/15', iconColor: 'text-cyan-400' },
+                    { icon: Calendar, label: 'Joined Date', value: membership.joinedDate ? new Date(membership.joinedDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A', iconBg: 'bg-emerald-500/15', iconColor: 'text-emerald-400' },
+                    { icon: Clock, label: 'Valid Until', value: membership.expiryDate ? new Date(membership.expiryDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A', iconBg: 'bg-rose-500/15', iconColor: 'text-rose-400' },
                   ].map((item, index) => (
                     <div 
                       key={index}
@@ -950,8 +1069,8 @@ export default function UserDashboard() {
                     ></div>
                   </div>
                   <div className="flex justify-between mt-2">
-                    <span className={`text-[10px] ${isDarkMode ? 'text-white/25' : 'text-gray-400'}`}>Jan 2023</span>
-                    <span className={`text-[10px] ${isDarkMode ? 'text-white/25' : 'text-gray-400'}`}>Dec 2025</span>
+                    <span className={`text-[10px] ${isDarkMode ? 'text-white/25' : 'text-gray-400'}`}>{membership.joinedDate ? new Date(membership.joinedDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short' }) : 'Start'}</span>
+                    <span className={`text-[10px] ${isDarkMode ? 'text-white/25' : 'text-gray-400'}`}>{membership.expiryDate ? new Date(membership.expiryDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short' }) : 'End'}</span>
                   </div>
                 </div>
               </div>
@@ -961,15 +1080,28 @@ export default function UserDashboard() {
             <div className={`rounded-2xl border dashboard-card-padding-lg shadow-xl ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] shadow-black/20' : 'bg-white border-gray-200'}`}>
               <h3 className={`text-base font-semibold mb-5 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Membership Benefits</h3>
               <div className="dashboard-grid-3">
-                {mockMembership.benefits.map((benefit, index) => (
-                  <div 
-                    key={index} 
-                    className={`group flex items-center gap-3 px-4 py-3.5 rounded-xl border transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 ${isDarkMode ? 'border-white/[0.06] hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:shadow-lg hover:shadow-emerald-500/10' : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50'}`}
-                  >
-                    <CheckCircle2 className={`w-4 h-4 flex-shrink-0 transition-colors duration-300 ${isDarkMode ? 'text-emerald-500/50 group-hover:text-emerald-400' : 'text-gray-400 group-hover:text-green-500'}`} />
-                    <span className={`text-sm ${isDarkMode ? 'text-white/60 group-hover:text-white' : 'text-gray-700'}`}>{benefit}</span>
+                {(membership.benefits && membership.benefits.length > 0) ? (
+                  membership.benefits.map((benefit, index) => (
+                    <div 
+                      key={index} 
+                      className={`group flex items-center gap-3 px-4 py-3.5 rounded-xl border transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 ${isDarkMode ? 'border-white/[0.06] hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:shadow-lg hover:shadow-emerald-500/10' : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50'}`}
+                    >
+                      <CheckCircle2 className={`w-4 h-4 flex-shrink-0 transition-colors duration-300 ${isDarkMode ? 'text-emerald-500/50 group-hover:text-emerald-400' : 'text-gray-400 group-hover:text-green-500'}`} />
+                      <span className={`text-sm ${isDarkMode ? 'text-white/60 group-hover:text-white' : 'text-gray-700'}`}>{benefit}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className={`col-span-3 p-6 rounded-xl border text-center ${isDarkMode ? 'border-white/[0.06] bg-white/[0.02]' : 'border-gray-100 bg-gray-50'}`}>
+                    <p className={`text-sm ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>
+                      {!membership.id ? '📋 Loading membership details...' : 'No specific benefits listed for this membership'}
+                    </p>
+                    {!membership.id && (
+                      <p className={`text-xs mt-2 ${isDarkMode ? 'text-white/25' : 'text-gray-400'}`}>
+                        Check browser console (F12) for debugging info
+                      </p>
+                    )}
                   </div>
-                ))}
+                )}
               </div>
             </div>
 
@@ -1081,10 +1213,21 @@ export default function UserDashboard() {
 
                     {/* Register Button */}
                     <div className={`mt-5 pt-5 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-100'}`}>
-                      <button className={`w-full py-3 rounded-xl text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 hover:-translate-y-0.5 ${isDarkMode ? 'bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-400 hover:from-cyan-500/30 hover:to-blue-500/30 hover:shadow-lg hover:shadow-cyan-500/20' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
-                        Register for event
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </button>
+                      {event.registrationLink ? (
+                        <a
+                          href={event.registrationLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`w-full py-3 rounded-xl text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 hover:-translate-y-0.5 inline-block ${isDarkMode ? 'bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-400 hover:from-cyan-500/30 hover:to-blue-500/30 hover:shadow-lg hover:shadow-cyan-500/20' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+                        >
+                          Register for event
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <button disabled className={`w-full py-3 rounded-xl text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 ${isDarkMode ? 'bg-white/5 text-white/40 cursor-not-allowed' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>
+                          Registration link not available
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1137,6 +1280,19 @@ export default function UserDashboard() {
                         <p className={`text-xs ${isDarkMode ? 'text-white/25' : 'text-gray-400'}`}>{formatDate(announcement.date)}</p>
                       </div>
                     </div>
+                    {announcement.registration_link && (
+                      <div className={`mt-4 pt-4 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-200'}`}>
+                        <a
+                          href={announcement.registration_link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 ${isDarkMode ? 'bg-violet-500/20 text-violet-400 hover:bg-violet-500/30 hover:shadow-lg hover:shadow-violet-500/20' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+                        >
+                          View Details
+                          <LinkIcon className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -1432,28 +1588,37 @@ export default function UserDashboard() {
                     </div>
                   </div>
                 </div>
+                {/* Membership ID */}
+                <div className="mt-6 bg-[#FFD700] bg-opacity-20 rounded-lg p-2 inline-block">
+                  <p className="text-[#FFD700] text-xs uppercase tracking-wider font-bold">ID: {membership.id || userProfile.memberId || 'N/A'}</p>
+                </div>
               </div>
 
               {/* Main Content */}
-              <div className="absolute top-32 left-0 right-0 px-8">
-                <div className="mb-8">
-                  <h1 className="text-6xl font-black mb-2">
-                    <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>Be</span>
-                  </h1>
-                  <h1 className="text-6xl font-black mb-2">
-                    <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>a </span>
-                    <span className="text-[#FFD700]" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>varafied</span>
-                    <span className="inline-block w-10 h-10 bg-[#FFD700] rounded-lg ml-2 align-middle"></span>
-                  </h1>
-                  <h1 className="text-6xl font-black">
-                    <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>member</span>
-                  </h1>
+              <div className="absolute top-40 left-0 right-0 px-8">
+                {/* Heading and Text Layout */}
+                <div className="flex items-start justify-between gap-4 mb-8">
+                  <div className="flex-1">
+                    <h1 className="text-6xl font-black mb-2">
+                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>Be</span>
+                    </h1>
+                    <h1 className="text-6xl font-black mb-2">
+                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>a </span>
+                      <span className="text-[#FFD700]" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>varafied</span>
+                      <span className="inline-block w-10 h-10 bg-[#FFD700] rounded-lg ml-2 align-middle"></span>
+                    </h1>
+                    <h1 className="text-6xl font-black">
+                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>member</span>
+                    </h1>
+                  </div>
+                  
+                  <div className="flex items-start pt-4">
+                    <p className="text-white text-sm max-w-xs text-right">
+                      Official inauguration of verified<br />
+                      Membership Registration
+                    </p>
+                  </div>
                 </div>
-
-                <p className="text-white text-sm mb-8 max-w-md">
-                  Official inauguration of verified<br />
-                  Membership Registration
-                </p>
 
                 {/* Member Photo Section */}
                 <div className="flex items-end gap-6 mb-8">
@@ -1462,16 +1627,35 @@ export default function UserDashboard() {
                     <div className="absolute -left-4 top-4 w-32 h-32 bg-[#FFD700] rounded-[40px] transform rotate-12"></div>
                     <div className="relative w-32 h-32 rounded-[40px] overflow-hidden bg-white z-10">
                       <div className="w-full h-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center">
-                        <User className="w-16 h-16 text-white" />
+                        {profilePhotoUrl && !photoError ? (
+                          <img 
+                            src={profilePhotoUrl}
+                            alt={userProfile.fullName}
+                            className="w-full h-full object-cover"
+                            onError={() => {
+                              console.warn('❌ Profile photo failed to load:', profilePhotoUrl);
+                              setPhotoError(true);
+                            }}
+                          />
+                        ) : (
+                          <>
+                            <User className="w-16 h-16 text-white" />
+                            {photoError && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/10">
+                                <span className="text-[10px] text-white/70">Photo error</span>
+                              </div>
+                            )}
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className="mt-3">
                       <p className="text-white text-lg font-bold">{userProfile.fullName.toUpperCase()}</p>
-                      <p className="text-[#4A9FFF] text-xs uppercase tracking-wider">FOUNDER & CHAIRMAN OF VARA UAE</p>
+                      <p className="text-[#4A9FFF] text-xs uppercase tracking-wider">{membership.type || membership.category || 'MEMBER'}</p>
                     </div>
                   </div>
 
-                  {/* Date Info */}
+                  {/* Date Info - From Database */}
                   <div className="flex-1 grid grid-cols-2 gap-4">
                     <div className="border-2 border-[#4A9FFF] rounded-xl p-4">
                       <div className="flex items-center gap-2 mb-2">
@@ -1480,9 +1664,21 @@ export default function UserDashboard() {
                       </div>
                       <p className="text-white text-xs uppercase mb-1">STARTS</p>
                       <p className="text-white text-xs uppercase mb-1">ON</p>
-                      <p className="text-white text-xs uppercase mb-2">JANUARY</p>
-                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">12</p>
-                      <p className="text-white text-xs uppercase mt-1">2026</p>
+                      <p className="text-white text-xs uppercase mb-2">
+                        {membership.joinedDate 
+                          ? new Date(membership.joinedDate).toLocaleString('en-US', { month: 'long' })
+                          : 'N/A'}
+                      </p>
+                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">
+                        {membership.joinedDate 
+                          ? new Date(membership.joinedDate).getDate()
+                          : '--'}
+                      </p>
+                      <p className="text-white text-xs uppercase mt-1">
+                        {membership.joinedDate 
+                          ? new Date(membership.joinedDate).getFullYear()
+                          : 'N/A'}
+                      </p>
                     </div>
 
                     <div className="border-2 border-[#4A9FFF] rounded-xl p-4">
@@ -1492,9 +1688,21 @@ export default function UserDashboard() {
                       </div>
                       <p className="text-white text-xs uppercase mb-1">ENDS</p>
                       <p className="text-white text-xs uppercase mb-1">ON</p>
-                      <p className="text-white text-xs uppercase mb-2">JANUARY</p>
-                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">30</p>
-                      <p className="text-white text-xs uppercase mt-1">2026</p>
+                      <p className="text-white text-xs uppercase mb-2">
+                        {membership.expiryDate 
+                          ? new Date(membership.expiryDate).toLocaleString('en-US', { month: 'long' })
+                          : 'N/A'}
+                      </p>
+                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">
+                        {membership.expiryDate 
+                          ? new Date(membership.expiryDate).getDate()
+                          : '--'}
+                      </p>
+                      <p className="text-white text-xs uppercase mt-1">
+                        {membership.expiryDate 
+                          ? new Date(membership.expiryDate).getFullYear()
+                          : 'N/A'}
+                      </p>
                     </div>
                   </div>
                 </div>
