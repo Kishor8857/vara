@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { authAPI, adminAPI, membersAPI, applicationsAPI, eventsAPI, jobsAPI } from '../utils/api';
+import { authAPI, adminAPI, membersAPI, applicationsAPI } from '../utils/api';
 import { toast } from 'sonner';
 import {
   Mail,
@@ -51,10 +51,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   User,
-  Lock,
-  Unlock,
   Edit,
-  Trash2,
   Plus,
   Check,
   MessageCircle,
@@ -91,38 +88,76 @@ interface Membership {
 interface MemberAccount {
   id: string;
   member_id: string;
-  user_id: string;
+  user_id?: string;
   full_name: string;
   email: string;
+  phone?: string;
+  date_joined?: string;
+  expiry_date?: string;
+  last_active?: string;
   // Extended registration details
   gender: string;
-  age_category: string;
-  blood_group: string;
-  vara_whatsapp_group: boolean;
-  company_name: string;
-  job_title: string;
-  visa_status: string;
-  years_in_uae: number;
-  months_in_uae: number;
-  total_industry_experience: string;
-  primary_area_of_work: string;
+  ageCategory?: string;
+  age_category?: string;
+  bloodGroup?: string;
+  blood_group?: string;
+  profilePhoto?: string;
+  varaWhatsappGroup?: string;
+  vara_whatsapp_group?: boolean;
+  companyName?: string;
+  company_name?: string;
+  jobTitle?: string;
+  job_title?: string;
+  visaStatus?: string;
+  visa_status?: string;
+  yearsInUAE?: string;
+  years_in_uae?: number;
+  monthsInUAE?: string;
+  months_in_uae?: number;
+  totalIndustryExperience?: string;
+  total_industry_experience?: string;
+  primaryAreaOfWork?: string;
+  primary_area_of_work?: string;
   skillsets: string[];
-  other_skill: string;
-  portfolio_link: string;
-  interested_in_volunteering: boolean;
-  volunteering_areas: string[];
+  otherSkill?: string;
+  other_skill?: string;
+  portfolioLink?: string;
+  portfolio_link?: string;
+  interestedInVolunteering?: string | boolean;
+  interested_in_volunteering?: boolean;
+  volunteeringAreas?: string[];
+  volunteering_areas?: string[];
   country: string;
   emirate: string;
-  area_name: string;
-  country_code: string;
-  contact_number: string;
-  whatsapp_country_code: string;
-  whatsapp_number: string;
-  kerala_district: string;
-  proceed_with_membership_fee: boolean;
-  message: string;
-  created_at: string;
-  updated_at: string;
+  areaName?: string;
+  area_name?: string;
+  countryCode?: string;
+  country_code?: string;
+  contactNumber?: string;
+  contact_number?: string;
+  whatsappCountryCode?: string;
+  whatsapp_country_code?: string;
+  whatsappNumber?: string;
+  whatsapp_number?: string;
+  keralaDistrict?: string;
+  kerala_district?: string;
+  proceedWithMembershipFee?: string | boolean;
+  proceed_with_membership_fee?: boolean;
+  message?: string;
+  created_at?: string;
+  updated_at?: string;
+  memberships?: Array<{
+    id: string;
+    membership_type_id: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+    membership_types?: {
+      id: string;
+      name: string;
+      description?: string;
+    };
+  }>;
 }
 
 interface MembershipProof {
@@ -173,6 +208,11 @@ interface PendingUser {
     message: string;
     status: string;
     created_at: string;
+    assigned_admin?: {
+      id: string;
+      name: string;
+      email: string;
+    };
   }>;
 }
 
@@ -326,6 +366,7 @@ interface BoardMember {
   name: string;
   email: string;
   role: 'superadmin' | 'admin';
+  roleId?: string;
   assignedDate: string;
   status: 'active' | 'inactive';
   lastLogin?: string;
@@ -581,7 +622,6 @@ export default function AdminDashboard() {
   const [selectedBoardMember, setSelectedBoardMember] = useState<BoardMember | null>(null);
   const [selectedAdmin, setSelectedAdmin] = useState<BoardMember | null>(null);
   const [rbacSearchTerm, setRbacSearchTerm] = useState('');
-  const [activeRbacTab, setActiveRbacTab] = useState<'roles' | 'members'>('members');
   
   // Report states
   const [showReportModal, setShowReportModal] = useState(false);
@@ -720,9 +760,6 @@ export default function AdminDashboard() {
       }
     }
   }, [selectedPendingUser]);
-
-  // Dashboard stats state
-  const [stats, setStats] = useState<DashboardStat[]>(dashboardStats);
 
   // Fetch data from API
   const fetchDashboardData = useCallback(async () => {
@@ -928,13 +965,11 @@ export default function AdminDashboard() {
 
       // Update dashboard stats from summary
       if (summaryRes.status === 'fulfilled' && summaryRes.value.data?.data) {
-        const summary = summaryRes.value.data.data;
         const membersCount = membersRes.status === 'fulfilled' ? (membersRes.value.data?.data?.length || 0) : 0;
         const pendingAppCount = applicationsRes.status === 'fulfilled' ? (applicationsRes.value.data?.data?.length || 0) : 0;
         const pendingUserCount = pendingUsersRes.status === 'fulfilled' ? (pendingUsersRes.value.data?.data?.length || 0) : 0;
         const totalPending = pendingAppCount + pendingUserCount;
         
-        setStats([]);
         console.log('📊 Dashboard Stats Updated:', { totalMembers: membersCount, activeMembers: membersCount, pendingMembers: totalPending });
       }
     } catch (error) {
@@ -947,12 +982,6 @@ export default function AdminDashboard() {
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
-
-  // Update stats whenever member data changes
-  useEffect(() => {
-    const currentStats = dashboardStats;
-    // Keep revenue stat unchanged since it's the only one
-  }, [memberAccounts, pendingApplications, pendingUsers, dashboardStats]);
 
   const handleLogout = () => {
     logout();
@@ -1379,14 +1408,13 @@ export default function AdminDashboard() {
     // Create new member account with all registration details
     const newMember: MemberAccount = {
       id: `VARA-2026-${String(memberAccounts.length + 1).padStart(3, '0')}`,
-      name: application.fullName,
+      full_name: application.fullName,
       email: application.email,
-      membershipType: application.proceedWithMembershipFee === 'Yes' ? 'Premium' : 'Standard',
-      status: 'approved',
-      dateJoined: new Date().toISOString().split('T')[0],
-      expiryDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      member_id: `VARA-2026-${String(memberAccounts.length + 1).padStart(3, '0')}`,
+      date_joined: new Date().toISOString().split('T')[0],
+      expiry_date: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       phone: `${application.countryCode} ${application.contactNumber}`,
-      lastActive: new Date().toISOString().split('T')[0],
+      last_active: new Date().toISOString().split('T')[0],
       // All registration details
       gender: application.gender,
       ageCategory: application.ageCategory,
@@ -1449,16 +1477,6 @@ export default function AdminDashboard() {
     setSelectedRole(null);
   };
 
-  const handleDeleteRole = (roleId: string) => {
-    // Check if any board members are assigned this role
-    const hasMembers = boardMembers.some(member => member.roleId === roleId);
-    if (hasMembers) {
-      alert('Cannot delete role that is assigned to board members. Please reassign members first.');
-      return;
-    }
-    setRoles(roles.filter(role => role.id !== roleId));
-  };
-
   const handleAddBoardMember = (newMember: Omit<BoardMember, 'id' | 'assignedDate'>) => {
     const member: BoardMember = {
       ...newMember,
@@ -1475,28 +1493,6 @@ export default function AdminDashboard() {
     ));
     setShowEditBoardMemberModal(false);
     setSelectedBoardMember(null);
-  };
-
-  const handleToggleMemberStatus = (memberId: string) => {
-    setBoardMembers(boardMembers.map(member => 
-      member.id === memberId 
-        ? { ...member, status: member.status === 'active' ? 'inactive' : 'active' } 
-        : member
-    ));
-  };
-
-  const handleRemoveBoardMember = (memberId: string) => {
-    if (confirm('Are you sure you want to remove this board member?')) {
-      setBoardMembers(boardMembers.filter(member => member.id !== memberId));
-    }
-  };
-
-  const getRoleById = (roleId: string) => roles.find(role => role.id === roleId);
-
-  const getPermissionsByRoleId = (roleId: string) => {
-    const role = roles.find(r => r.id === roleId);
-    if (!role) return [];
-    return availablePermissions.filter(perm => role.permissions.includes(perm.id));
   };
 
   // Removed unused filteredAccounts variable
