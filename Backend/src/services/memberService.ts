@@ -32,6 +32,10 @@ export interface MemberProfile {
   skillsets?: string[];
   other_skill?: string;
   portfolio_link?: string;
+  linkedin_link?: string;
+  behance_link?: string;
+  instagram_link?: string;
+  software_and_tools?: string;
   vara_whatsapp_group?: boolean;
   interested_in_volunteering?: boolean;
   volunteering_areas?: string[];
@@ -79,6 +83,10 @@ export const getAllMembers = async (adminUserId?: string, adminRole?: string) =>
       skillsets,
       other_skill,
       portfolio_link,
+      linkedin_link,
+      behance_link,
+      instagram_link,
+      software_and_tools,
       interested_in_volunteering,
       volunteering_areas,
       country,

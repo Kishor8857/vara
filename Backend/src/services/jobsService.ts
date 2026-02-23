@@ -7,6 +7,7 @@ export interface Job {
   job_title: string;
   description: string;
   role: string;
+  company_name?: string;
   application_link: string;
   apply_by_date: string;
   location: string;
@@ -37,7 +38,7 @@ export const createJob = async (job: Job, adminId?: string) => {
         employment_type: job.employment_type,
         experience_level: job.experience_level,
         salary: job.salary || null,
-        status: job.status || 'draft',
+        status: job.status || 'published',
         created_by: adminId || null,
       }])
       .select()

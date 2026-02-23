@@ -178,66 +178,65 @@ input {
   transition: all 0.2s ease;
 }
 
+/* ============================================================
+   AUTH MODULES — Base styles (mobile-first, < 640px)
+   Login · Register · ForgotPassword
+   ============================================================ */
+
 .login-card {
   background-color: #ffffff;
   border-radius: 10px;
-  padding: 20px;
+  padding: 16px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   width: 100%;
   max-width: 480px;
   text-align: center;
 }
 
-@media (min-width: 640px) {
-  .login-card {
-    padding: 30px;
-  }
-}
-
-@media (min-width: 768px) {
-  .login-card {
-    padding: 40px;
-  }
-}
-
 .logo-container {
-  margin-bottom: 15px;
+  margin-bottom: 10px;
+}
+
+.logo-container img {
+  width: 56px;
+  height: 56px;
 }
 
 .login-title {
-  font-size: 28px;
+  font-size: 22px;
   color: #333;
   margin-top: 0;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   font-weight: bold;
 }
 
 .login-description {
-  font-size: 16px;
+  font-size: 13px;
   color: #777;
-  margin-bottom: 30px;
+  margin-bottom: 20px;
 }
 
 .form-group {
-  margin-bottom: 20px;
+  margin-bottom: 14px;
   text-align: left;
 }
 
 .form-group label {
   display: block;
   margin-bottom: 4px;
-  font-size: 14px;
+  font-size: 12px;
   color: #555;
   font-weight: 500;
 }
 
 .form-group input {
-  width: calc(100% - 4px);
-  padding: 12px;
+  width: 100%;
+  padding: 9px 12px;
   border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 16px;
+  border-radius: 6px;
+  font-size: 13px;
   box-sizing: border-box;
+  height: 40px;
 }
 
 .password-input-container {
@@ -246,34 +245,243 @@ input {
 
 .password-input-container .password-toggle {
   position: absolute;
-  right: 12px;
+  right: 10px;
   top: 50%;
   transform: translateY(-50%);
   cursor: pointer;
   color: #999;
 }
 
+.password-input-container .password-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+
 .file-upload-label {
-  width: 95%;
-  padding: 4px;
+  width: 100%;
+  padding: 8px;
   border: 1px dashed #ddd;
-  border-radius: 4px;
-  font-size: 16px;
+  border-radius: 6px;
+  font-size: 13px;
   color: #666;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   cursor: pointer;
   background: #fff;
   transition: all 0.2s ease;
+  height: 40px;
 }
 
 .file-upload-label.text-center {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ============================================================
+   sm — 640px and up (small tablets / large phones landscape)
+   ============================================================ */
+@media (min-width: 640px) {
+  .login-card {
+    padding: 24px;
+    border-radius: 14px;
+  }
+
+  .logo-container {
+    margin-bottom: 12px;
+  }
+
+  .logo-container img {
+    width: 72px;
+    height: 72px;
+  }
+
+  .login-title {
+    font-size: 24px;
+    margin-bottom: 6px;
+  }
+
+  .login-description {
+    font-size: 14px;
+    margin-bottom: 24px;
+  }
+
+  .form-group {
+    margin-bottom: 16px;
+  }
+
+  .form-group label {
+    font-size: 13px;
+  }
+
+  .form-group input {
+    font-size: 14px;
+    padding: 10px 14px;
+    height: 44px;
+  }
+
+  .password-input-container .password-toggle {
+    right: 12px;
+  }
+
+  .password-input-container .password-toggle svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .file-upload-label {
+    font-size: 14px;
+    height: 44px;
+    gap: 8px;
+  }
+}
+
+/* ============================================================
+   md — 768px and up (tablets)
+   ============================================================ */
+@media (min-width: 768px) {
+  .login-card {
+    padding: 32px;
+    border-radius: 16px;
+    max-width: 520px;
+  }
+
+  .logo-container {
+    margin-bottom: 16px;
+  }
+
+  .logo-container img {
+    width: 84px;
+    height: 84px;
+  }
+
+  .login-title {
+    font-size: 26px;
+    margin-bottom: 8px;
+  }
+
+  .login-description {
+    font-size: 14px;
+    margin-bottom: 28px;
+  }
+
+  .form-group {
+    margin-bottom: 18px;
+  }
+
+  .form-group label {
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+
+  .form-group input {
+    font-size: 14px;
+    padding: 11px 14px;
+    height: 46px;
+  }
+
+  .password-input-container .password-toggle svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .file-upload-label {
+    height: 46px;
+  }
+}
+
+/* ============================================================
+   lg — 1024px and up (desktops / split-panel layout)
+   ============================================================ */
+@media (min-width: 1024px) {
+  .login-card {
+    padding: 40px;
+    border-radius: 18px;
+    max-width: 560px;
+  }
+
+  .logo-container {
+    margin-bottom: 20px;
+  }
+
+  .logo-container img {
+    width: 96px;
+    height: 96px;
+  }
+
+  .login-title {
+    font-size: 30px;
+    margin-bottom: 10px;
+  }
+
+  .login-description {
+    font-size: 15px;
+    margin-bottom: 32px;
+  }
+
+  .form-group {
+    margin-bottom: 20px;
+  }
+
+  .form-group label {
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+
+  .form-group input {
+    font-size: 15px;
+    padding: 12px 16px;
+    height: 48px;
+    border-radius: 8px;
+  }
+
+  .password-input-container .password-toggle {
+    right: 14px;
+  }
+
+  .password-input-container .password-toggle svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .file-upload-label {
+    font-size: 15px;
+    height: 48px;
+    border-radius: 8px;
+  }
+}
+
+/* ============================================================
+   xl — 1280px and up (wide desktops)
+   ============================================================ */
+@media (min-width: 1280px) {
+  .login-card {
+    padding: 48px;
+    border-radius: 20px;
+    max-width: 600px;
+  }
+
+  .login-title {
+    font-size: 32px;
+  }
+
+  .login-description {
+    font-size: 16px;
+    margin-bottom: 36px;
+  }
+
+  .form-group input {
+    font-size: 15px;
+    height: 50px;
+  }
+
+  .file-upload-label {
+    height: 50px;
+    font-size: 15px;
+  }
 }
 
 /* Custom Animations */

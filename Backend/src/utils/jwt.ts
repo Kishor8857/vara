@@ -3,6 +3,7 @@ import jwt, { SignOptions } from 'jsonwebtoken';
 interface TokenPayload {
   userId: string;
   email: string;
+  userRole?: string;
 }
 
 export const generateToken = (payload: TokenPayload): string => {

@@ -26,6 +26,10 @@ export interface MemberProfile {
   skillsets?: string[];
   other_skill?: string;
   portfolio_link?: string;
+  linkedin_link?: string;
+  behance_link?: string;
+  instagram_link?: string;
+  software_and_tools?: string;
   vara_whatsapp_group?: boolean;
   interested_in_volunteering?: boolean;
   volunteering_areas?: string[];

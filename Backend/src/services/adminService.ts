@@ -680,7 +680,6 @@ export interface Announcement {
   status: 'draft' | 'published';
   created_at?: string;
   expiry_date?: string | null;
-  registration_link?: string;
 }
 
 // Admin: Create announcement (status can be draft or published)
@@ -696,7 +695,6 @@ export const createAnnouncement = async (announcement: Announcement, adminId?: s
       type: announcement.type || 'general',
       status: announcement.status || 'draft',
       expiry_date: announcement.expiry_date || null,
-      registration_link: announcement.registration_link || null,
       created_by: adminId || null,
     }])
     .select()
@@ -762,7 +760,7 @@ export const getPublishedAnnouncements = async () => {
   const today = new Date().toISOString().split('T')[0];
   const { data, error } = await supabaseAdmin
     .from('announcements')
-    .select('id, title, message, priority, type, status, created_at, expiry_date, registration_link')
+    .select('id, title, message, priority, type, status, created_at, expiry_date')
     .eq('status', 'published')
     .gte('expiry_date', today)
     .order('created_at', { ascending: false });
@@ -775,7 +773,7 @@ export const getPublishedAnnouncements = async () => {
 export const getPublishedAnnouncementById = async (id: string) => {
   const { data, error } = await supabaseAdmin
     .from('announcements')
-    .select('id, title, message, priority, type, status, created_at, expiry_date, registration_link')
+    .select('id, title, message, priority, type, status, created_at, expiry_date')
     .eq('id', id)
     .eq('status', 'published')
     .gte('expiry_date', new Date().toISOString().split('T')[0])
@@ -807,4 +805,155 @@ export const cleanupExpiredAnnouncements = async () => {
     return { cleaned: data.length };
   }
 
-  return { cleaned: 0 };};
+  return { cleaned: 0 };
+};
+
+// ==================== Role-Based Notifications ====================
+
+export const getRoleBasedNotifications = async (userRole: string) => {
+  const today = new Date().toISOString().split('T')[0];
+  console.log('📅 Today\'s date:', today);
+  console.log('👤 User role:', userRole);
+  
+  const notifications: any = {
+    upcomingEvents: [],
+    announcements: [],
+    jobs: [],
+    pendingMembers: null,
+    draftItems: null,
+  };
+
+  try {
+    // FIRST: Get ALL events to see what exists
+    console.log('🔍 Querying ALL events (no filters)...');
+    const { data: allEvents, error: allEventsError } = await supabaseAdmin
+      .from('events')
+      .select('id, title, description, event_date, location, status');
+    
+    console.log('📊 Total events in DB:', allEvents?.length || 0);
+    if (allEvents && allEvents.length > 0) {
+      console.log('Sample events:', allEvents.slice(0, 3));
+    }
+
+    // Get upcoming events (if date >= today AND status = published)
+    console.log('🔍 Querying published upcoming events...');
+    const { data: events, error: eventsError } = await supabaseAdmin
+      .from('events')
+      .select('id, title, description, date, location, status')
+      .eq('status', 'published')
+      .gte('date', today)
+      .order('date', { ascending: true })
+      .limit(10);
+
+    if (eventsError) {
+      console.error('❌ Events query error:', eventsError);
+    } else {
+      console.log('✅ Published upcoming events retrieved:', events?.length || 0);
+      console.log('📋 Events:', events);
+    }
+    notifications.upcomingEvents = events || [];
+
+    // FIRST: Get ALL announcements to see what exists
+    console.log('🔍 Querying ALL announcements (no filters)...');
+    const { data: allAnnouncements } = await supabaseAdmin
+      .from('announcements')
+      .select('id, title, message, created_at, expiry_date, priority, status');
+    
+    console.log('📊 Total announcements in DB:', allAnnouncements?.length || 0);
+    if (allAnnouncements && allAnnouncements.length > 0) {
+      console.log('Sample announcements:', allAnnouncements.slice(0, 3));
+    }
+
+    // Get published announcements (if not expired)
+    console.log('🔍 Querying published active announcements...');
+    const { data: announcementsData, error: announcementsError } = await supabaseAdmin
+      .from('announcements')
+      .select('id, title, message, created_at, expiry_date, priority, status')
+      .eq('status', 'published')
+      .gte('expiry_date', today)
+      .order('created_at', { ascending: false })
+      .limit(10);
+
+    if (announcementsError) {
+      console.error('❌ Announcements query error:', announcementsError);
+    } else {
+      console.log('✅ Published active announcements retrieved:', announcementsData?.length || 0);
+      console.log('📋 Announcements:', announcementsData);
+    }
+    notifications.announcements = announcementsData || [];
+
+    // FIRST: Get ALL jobs to see what exists
+    console.log('🔍 Querying ALL jobs (no filters)...');
+    const { data: allJobs } = await supabaseAdmin
+      .from('jobs')
+      .select('id, job_title, company_name, location, apply_by_date, status');
+    
+    console.log('📊 Total jobs in DB:', allJobs?.length || 0);
+    if (allJobs && allJobs.length > 0) {
+      console.log('Sample jobs:', allJobs.slice(0, 3));
+    }
+
+    // Get published jobs (if not expired)
+    console.log('🔍 Querying published active jobs...');
+    const { data: jobsData, error: jobsError } = await supabaseAdmin
+      .from('jobs')
+      .select('id, job_title, location, apply_by_date, status')
+      .eq('status', 'published')
+      .gte('apply_by_date', today)
+      .order('created_at', { ascending: false })
+      .limit(10);
+
+    if (jobsError) {
+      console.error('❌ Jobs query error:', jobsError);
+    } else {
+      console.log('✅ Published active jobs retrieved:', jobsData?.length || 0);
+      console.log('📋 Jobs:', jobsData);
+    }
+    notifications.jobs = jobsData || [];
+
+    // Get pending membership applications for admin/superadmin
+    if (userRole === 'admin' || userRole === 'superadmin') {
+      const { count: pendingCount, error: pendingError } = await supabaseAdmin
+        .from('membership_applications')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'pending');
+
+      if (pendingError) console.error('Pending members query error:', pendingError);
+      notifications.pendingMembers = {
+        count: pendingCount || 0,
+        status: 'pending'
+      };
+    }
+
+    // Get draft items for superadmin
+    if (userRole === 'superadmin') {
+      const { count: draftEventsCount } = await supabaseAdmin
+        .from('events')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'draft');
+
+      const { count: draftJobsCount } = await supabaseAdmin
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'draft');
+
+      const { count: draftAnnouncementsCount } = await supabaseAdmin
+        .from('announcements')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'draft');
+
+      notifications.draftItems = {
+        events: draftEventsCount || 0,
+        jobs: draftJobsCount || 0,
+        announcements: draftAnnouncementsCount || 0,
+        total: (draftEventsCount || 0) + (draftJobsCount || 0) + (draftAnnouncementsCount || 0)
+      };
+    }
+
+    console.log('📤 Final notifications response:', notifications);
+    return notifications;
+  } catch (error: any) {
+    console.error('❌ Error in getRoleBasedNotifications:', error);
+    throw error;
+  }
+};

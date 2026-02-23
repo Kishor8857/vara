@@ -47,7 +47,7 @@ export default function Login() {
           <img 
             src="/Images/banner.jpg" 
             alt="Background" 
-            className="w-full h-full object-cover"
+            className="w-full h-full"
           />
           
         </div>
@@ -56,12 +56,12 @@ export default function Login() {
       </div>
 
       {/* Right Side - Login Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center bg-gray-50 px-4 sm:px-6 md:px-8 lg:px-16 py-8 sm:py-12 min-h-screen lg:min-h-0">
+      <div className="w-full lg:w-1/2 flex items-center justify-center px-4 sm:px-6 md:px-8 lg:px-16 py-8 sm:py-12 min-h-screen lg:min-h-0" style={{ backgroundColor: '#DCDC00' }}>
       
         <div className="w-full max-w-sm sm:max-w-md md:max-w-lg flex flex-col items-center"> 
           {/* Logo */}
           <div className="logo-container flex flex-col items-center mb-3 sm:mb-4 md:mb-6">
-            <img src="/Images/image logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
+            <img src="/Images/vara-logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
           </div>
           {/* Login Form Card */}
           <div className="login-card bg-white rounded-xl sm:rounded-2xl md:rounded-2xl shadow-xl border border-gray-200 p-4 sm:p-6 md:p-8 max-h-[500px] sm:max-h-[600px] overflow-y-auto">

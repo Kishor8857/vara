@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { authAPI, eventsAPI, jobsAPI, membersAPI } from '../utils/api';
+import { adminAPI, eventsAPI, jobsAPI, membersAPI } from '../utils/api';
 import {
   User,
   Mail,
@@ -18,12 +18,9 @@ import {
   Users,
   Star,
   MessageCircle,
-  Settings,
-  HelpCircle,
   ExternalLink,
   CheckCircle2,
   AlertCircle,
-  Shield,
   Facebook,
   Twitter,
   Instagram,
@@ -32,9 +29,7 @@ import {
   Sun,
   Moon,
   Sparkles,
-  Download,
   Eye,
-  Zap,
   Briefcase,
   ExternalLink as LinkIcon,
   CircleDollarSign,
@@ -44,7 +39,9 @@ import {
   Layers,
   Globe,
   AlertTriangle,
+  BadgeCheck,
 } from 'lucide-react';
+import { VarafiedIdCard } from '../components/idCard';
 
 // Types
 interface UserProfile {
@@ -63,6 +60,10 @@ interface UserProfile {
   primaryAreaOfWork: string;
   skillsets: string[];
   portfolioLink: string;
+  linkedinLink?: string;
+  behanceLink?: string;
+  instagramLink?: string;
+  softwareAndTools?: string;
   interestedInVolunteering: string;
   volunteeringAreas: string[];
   country: string;
@@ -75,6 +76,7 @@ interface UserProfile {
   proceedWithMembershipFee: string;
   memberSince: string;
   avatarUrl?: string;
+  role?: 'user' | 'admin' | 'superadmin';
 }
 
 interface Membership {
@@ -144,6 +146,10 @@ const mockUser: UserProfile = {
   primaryAreaOfWork: '',
   skillsets: [],
   portfolioLink: '',
+  linkedinLink: '',
+  behanceLink: '',
+  instagramLink: '',
+  softwareAndTools: '',
   interestedInVolunteering: '',
   volunteeringAreas: [],
   country: '',
@@ -155,6 +161,7 @@ const mockUser: UserProfile = {
   keralaDistrict: '',
   proceedWithMembershipFee: '',
   memberSince: '',
+  role: 'user',
 };
 
 // Membership - fetched from database
@@ -181,10 +188,21 @@ const mockJobs: Job[] = [];
 const navItems = [
   { id: 'profile', label: 'Profile', icon: User },
   { id: 'membership', label: 'Membership', icon: CreditCard },
+  { id: 'id-card', label: 'Varafied ID Card', icon: BadgeCheck },
   { id: 'events', label: 'Events', icon: Calendar },
   { id: 'announcements', label: 'Announcements', icon: Bell },
   { id: 'jobs', label: 'Job Recruitment', icon: Briefcase },
 ];
+
+// Format time to 12-hour AM/PM format
+const formatTime = (timeStr: string) => {
+  if (!timeStr) return '';
+  const [hours, minutes] = timeStr.split(':');
+  const hour = parseInt(hours, 10);
+  const ampm = hour >= 12 ? 'PM' : 'AM';
+  const displayHour = hour % 12 || 12;
+  return `${displayHour}:${minutes} ${ampm}`;
+};
 
 // Calculate membership progress
 const calculateMembershipProgress = (membership: Membership) => {
@@ -213,15 +231,23 @@ const calculateDaysUntilExpiry = (membership: Membership) => {
 
 export default function UserDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user: authUser, logout } = useAuthStore();
-  const [activeSection, setActiveSection] = useState('profile');
+  
+  // Derive section from URL path
+  const getPathSegments = () => {
+    const pathParts = location.pathname.split('/').filter(Boolean);
+    // pathParts[0] will be 'user-member', pathParts[1] will be the section
+    const section = pathParts[1] || 'profile';
+    return section;
+  };
+  
+  const activeSection = getPathSegments();
+  
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
-  const [showIdCard, setShowIdCard] = useState(false);
-  const [idCardFlipped, setIdCardFlipped] = useState(false);
   
   // Data states
   const [userProfile, setUserProfile] = useState<UserProfile>(mockUser);
@@ -229,9 +255,11 @@ export default function UserDashboard() {
   const [events, setEvents] = useState<Event[]>(mockEvents);
   const [announcements, setAnnouncements] = useState<Announcement[]>(mockAnnouncements);
   const [jobs, setJobs] = useState<Job[]>(mockJobs);
-  const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
-  const [photoLoading, setPhotoLoading] = useState(false);
-  const [photoError, setPhotoError] = useState(false);
+
+  // Notifications state
+  const [notifications, setNotifications] = useState<any>(null);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
 
   // Profile completion calculation
   const calculateProfileCompletion = () => {
@@ -276,7 +304,7 @@ export default function UserDashboard() {
         memberProfileData = memberRes.data?.data;
         console.log('✅ Member Profile Data:', memberProfileData);
         console.log('✅ Memberships:', memberProfileData?.memberships);
-      } catch (error) {
+      } catch (error: any) {
         console.log('❌ Could not fetch from API, using auth store data', error?.message);
         // Fallback to auth store if API call fails
         memberProfileData = authUser?.memberProfile;
@@ -300,6 +328,10 @@ export default function UserDashboard() {
           primaryAreaOfWork: memberProfileData.primary_area_of_work || '',
           skillsets: memberProfileData.skillsets || [],
           portfolioLink: memberProfileData.portfolio_link || '',
+          linkedinLink: memberProfileData.linkedin_link || '',
+          behanceLink: memberProfileData.behance_link || '',
+          instagramLink: memberProfileData.instagram_link || '',
+          softwareAndTools: memberProfileData.software_and_tools || '',
           interestedInVolunteering: memberProfileData.interested_in_volunteering ? 'yes' : 'no',
           volunteeringAreas: memberProfileData.volunteering_areas || [],
           country: memberProfileData.country || '',
@@ -315,15 +347,8 @@ export default function UserDashboard() {
         });
 
         // Extract and set profile photo URL
-        const photoUrl = memberProfileData.profile_photo_url || memberProfileData.profile_photo;
-        if (photoUrl) {
-          console.log('📸 Profile photo URL found:', photoUrl);
-          const properUrl = constructSupabaseImageUrl(photoUrl);
-          setProfilePhotoUrl(properUrl);
-        } else {
-          console.log('ℹ️ No profile photo URL found, will use default icon');
-          setProfilePhotoUrl(null);
-        }
+        // Profile photo is no longer needed since ID card was removed
+        console.log('ℹ️ Profile loaded successfully');
 
         // Fetch and set membership details from database
         if (memberProfileData.memberships && Array.isArray(memberProfileData.memberships) && memberProfileData.memberships.length > 0) {
@@ -419,27 +444,68 @@ export default function UserDashboard() {
       console.error('Error fetching user data:', error);
     } finally {
       setIsLoading(false);
-      
-      // Debug: Log profile photo info to browser console
-      console.log('🎯 PROFILE PHOTO DEBUG INFO:');
-      console.log('📸 profilePhotoUrl state:', profilePhotoUrl);
-      console.log('⚠️ photoError state:', photoError);
-      console.log('📋 userProfile avatarUrl:', userProfile.avatarUrl);
     }
-  }, [authUser, profilePhotoUrl]);
+  }, [authUser]);
 
   useEffect(() => {
     fetchUserData();
   }, [fetchUserData]);
 
+  // Fetch role-based notifications
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      setNotificationsLoading(true);
+      try {
+        const response = await adminAPI.getRoleBasedNotifications();
+        console.log('📡 Raw Axios Response:', response);
+        console.log('📦 Response.data:', response.data);
+        
+        // Get the correct data - response.data contains { success: true, data: {...} }
+        const notificationsData = response.data?.data;
+        console.log('🔔 Extracted Notifications Data:', notificationsData);
+        console.log('   upcomingEvents:', notificationsData?.upcomingEvents?.length || 0);
+        console.log('   jobs:', notificationsData?.jobs?.length || 0);
+        console.log('   announcements:', notificationsData?.announcements?.length || 0);
+        
+        if (notificationsData) {
+          setNotifications(notificationsData);
+          console.log('✅ Notifications loaded successfully');
+        } else {
+          console.log('⚠️ No notifications data received');
+          setNotifications(null);
+        }
+      } catch (error: any) {
+        console.error('❌ Error fetching notifications:', error);
+        console.error('Error details:', {
+          message: error.message,
+          status: error.response?.status,
+          statusText: error.response?.statusText,
+          data: error.response?.data
+        });
+        setNotifications(null);
+      } finally {
+        setNotificationsLoading(false);
+      }
+    };
+
+    fetchNotifications();
+    // Refresh notifications every 30 seconds
+    const interval = setInterval(fetchNotifications, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Handle default route - redirect to profile if at base path
+  useEffect(() => {
+    const pathParts = location.pathname.split('/').filter(Boolean);
+    // If at /user-member with no section, redirect to profile
+    if (pathParts.length === 1 && pathParts[0] === 'user-member') {
+      navigate('/user-member/profile', { replace: true });
+    }
+  }, [location.pathname, navigate]);
+
   const handleLogout = () => {
     logout();
     navigate('/login');
-  };
-
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   // Loading skeleton with premium animation
@@ -563,7 +629,7 @@ export default function UserDashboard() {
               <button
                 key={item.id}
                 onClick={() => {
-                  setActiveSection(item.id);
+                  navigate(`/user-member/${item.id}`);
                   setMobileMenuOpen(false);
                 }}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300 ${
@@ -588,18 +654,17 @@ export default function UserDashboard() {
           {/* Divider */}
           <div className={`my-4 border-t ${isDarkMode ? 'border-white/[0.08]' : 'border-gray-200'}`}></div>
 
-          {/* Quick Actions */}
-          <div className="space-y-1">
-            
-            <button 
-              onClick={() => setNotificationPanelOpen(!notificationPanelOpen)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300 ${isDarkMode ? 'text-white/60 hover:text-white hover:bg-white/5' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}`}
-            >
-              <Bell className="w-5 h-5" />
-              Notifications
-              <span className={`ml-auto w-2 h-2 rounded-full animate-pulse ${isDarkMode ? 'bg-cyan-400' : 'bg-gray-900'}`}></span>
-            </button>
-          </div>
+          {/* Notifications Button */}
+          <button
+            onClick={() => setNotificationPanelOpen(!notificationPanelOpen)}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300 relative ${isDarkMode ? 'text-white/60 hover:text-white hover:bg-white/5' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}`}
+          >
+            <Bell className="w-5 h-5" />
+            Notifications
+            {notifications && (notifications.upcomingEvents?.length > 0 || notifications.announcements?.length > 0 || notifications.jobs?.length > 0) && (
+              <span className={`ml-auto w-2 h-2 rounded-full animate-pulse ${isDarkMode ? 'bg-blue-400' : 'bg-blue-600'}`}></span>
+            )}
+          </button>
         </nav>
 
         {/* Bottom Section */}
@@ -662,27 +727,124 @@ export default function UserDashboard() {
         </div>
       )}
 
-      {/* Notification Panel - Positioned relative to sidebar */}
+      {/* Notification Panel */}
       {notificationPanelOpen && (
-        <div className={`fixed top-20 left-72 w-80 max-h-[70vh] rounded-2xl shadow-2xl border z-[60] overflow-hidden animate-in slide-in-from-left-2 fade-in duration-200 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
-          <div className={`px-4 py-3 border-b flex items-center justify-between ${isDarkMode ? 'border-white/10' : 'border-gray-100'}`}>
-            <h3 className={`text-sm font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Notifications</h3>
-            <button 
-              onClick={() => setNotificationPanelOpen(false)}
-              className={`p-1 rounded-lg transition-colors ${isDarkMode ? 'hover:bg-white/10 text-white/50' : 'hover:bg-gray-100 text-gray-400'}`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="p-2 max-h-80 overflow-y-auto">
-            {announcements.map((item) => (
-              <div key={item.id} className={`p-3 rounded-xl mb-1 transition-colors cursor-pointer ${isDarkMode ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
-                <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{item.title}</p>
-                <p className={`text-xs mt-1 line-clamp-2 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{item.message}</p>
+        <>
+          <div 
+            className="fixed inset-0 z-[55]"
+            onClick={() => setNotificationPanelOpen(false)}
+          ></div>
+          <div className={`fixed top-20 left-4 md:left-72 w-96 max-h-96 rounded-2xl shadow-2xl border overflow-y-auto z-[56] animate-in fade-in slide-in-from-left-2 duration-200 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+            {/* Header */}
+            <div className={`sticky top-0 px-6 py-4 border-b ${isDarkMode ? 'border-white/10 bg-[#1A1D22]' : 'border-gray-200 bg-gray-50'}`}>
+              <h3 className={`font-bold text-lg ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Notifications</h3>
+            </div>
+
+            {/* Content */}
+            {notificationsLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <div className={`w-6 h-6 rounded-full border-2 ${isDarkMode ? 'border-white/20 border-t-white' : 'border-gray-300 border-t-gray-900'} animate-spin`}></div>
               </div>
-            ))}
+            ) : !notifications ? (
+              <div className={`text-center py-12 px-4 ${isDarkMode ? 'text-white/40' : 'text-gray-500'}`}>
+                <p className="text-sm">No notifications yet</p>
+              </div>
+            ) : (
+              <div className="divide-y" style={{ borderColor: isDarkMode ? 'rgba(255,255,255,0.1)' : '#e5e7eb' }}>
+                {/* Upcoming Events */}
+                {notifications.upcomingEvents && notifications.upcomingEvents.length > 0 && (
+                  <div className="px-6 py-4">
+                    <h4 className={`font-semibold text-sm mb-3 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`}>Upcoming Events</h4>
+                    <div className="space-y-2">
+                      {notifications.upcomingEvents.map((event: any) => (
+                        <div key={event.id} className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
+                          <p className={`font-medium text-sm line-clamp-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{event.title}</p>
+                          <p className={`text-xs mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>
+                            📅 {new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Announcements */}
+                {notifications.announcements && notifications.announcements.length > 0 && (
+                  <div className="px-6 py-4">
+                    <h4 className={`font-semibold text-sm mb-3 ${isDarkMode ? 'text-amber-400' : 'text-amber-600'}`}>Announcements</h4>
+                    <div className="space-y-2">
+                      {notifications.announcements.map((announcement: any) => (
+                        <div key={announcement.id} className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
+                          <p className={`font-medium text-sm line-clamp-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{announcement.title}</p>
+                          <p className={`text-xs mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>
+                            📢 Expires: {new Date(announcement.expiry_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Jobs */}
+                {notifications.jobs && notifications.jobs.length > 0 && (
+                  <div className="px-6 py-4">
+                    <h4 className={`font-semibold text-sm mb-3 ${isDarkMode ? 'text-purple-400' : 'text-purple-600'}`}>Job Openings</h4>
+                    <div className="space-y-2">
+                      {notifications.jobs.map((job: any) => (
+                        <div key={job.id} className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
+                          <p className={`font-medium text-sm line-clamp-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{job.job_title}</p>
+                          {job.company_name && (
+                            <p className={`text-xs mt-1 ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>
+                              💼 {job.company_name}
+                            </p>
+                          )}
+                          <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-500'}`}>
+                            Apply by: {new Date(job.apply_by_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Pending Members (Admin/Superadmin) */}
+                {notifications.pendingMembers && (userProfile.role === 'admin' || userProfile.role === 'superadmin') && (
+                  <div className="px-6 py-4">
+                    <h4 className={`font-semibold text-sm mb-3 ${isDarkMode ? 'text-green-400' : 'text-green-600'}`}>Pending Members</h4>
+                    <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
+                      <p className={`text-lg font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{notifications.pendingMembers.count}</p>
+                      <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>Awaiting approval</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Draft Items (Superadmin) */}
+                {notifications.draftItems && userProfile.role === 'superadmin' && (
+                  <div className="px-6 py-4">
+                    <h4 className={`font-semibold text-sm mb-3 ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>Pending Approvals</h4>
+                    <div className="space-y-2">
+                      {notifications.draftItems.events > 0 && (
+                        <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
+                          <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>📅 Events: <span className={`font-bold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>{notifications.draftItems.events}</span></p>
+                        </div>
+                      )}
+                      {notifications.draftItems.jobs > 0 && (
+                        <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
+                          <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>💼 Jobs: <span className={`font-bold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>{notifications.draftItems.jobs}</span></p>
+                        </div>
+                      )}
+                      {notifications.draftItems.announcements > 0 && (
+                        <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/5' : 'bg-gray-100'}`}>
+                          <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>📢 Announcements: <span className={`font-bold ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>{notifications.draftItems.announcements}</span></p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        </div>
+        </>
       )}
 
       {/* Main Content */}
@@ -759,9 +921,7 @@ export default function UserDashboard() {
           <div className="dashboard-stack-lg animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex items-center justify-between">
               <h2 className={`text-xl font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Profile Information</h2>
-              <button className={`text-sm font-medium px-5 py-2.5 rounded-xl border transition-all duration-300 hover:-translate-y-0.5 ${isDarkMode ? 'text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/10 hover:border-cyan-500/50 hover:shadow-lg hover:shadow-cyan-500/20' : 'text-gray-700 border-gray-200 hover:bg-gray-50'}`}>
-                Edit Profile
-              </button>
+              
             </div>
 
             <div className={`dashboard-section rounded-2xl border overflow-hidden shadow-xl ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] shadow-black/20' : 'bg-white border-gray-200 shadow-gray-200/50'}`}>
@@ -856,6 +1016,43 @@ export default function UserDashboard() {
                       <a href={userProfile.portfolioLink} target="_blank" rel="noopener noreferrer" className={`text-sm font-medium ${isDarkMode ? 'text-cyan-400 hover:text-cyan-300' : 'text-blue-600 hover:text-blue-700'}`}>
                         {userProfile.portfolioLink}
                       </a>
+                    </div>
+                  )}
+                  {(userProfile.linkedinLink || userProfile.behanceLink || userProfile.instagramLink) && (
+                    <div className={`mt-4 p-5 rounded-xl border ${isDarkMode ? 'border-white/[0.06] bg-white/[0.02]' : 'border-gray-100 bg-gray-50'}`}>
+                      <p className={`text-[11px] font-medium uppercase tracking-wider mb-3 ${isDarkMode ? 'text-white/35' : 'text-gray-500'}`}>Social Media & Professional Links</p>
+                      <div className="space-y-2">
+                        {userProfile.linkedinLink && (
+                          <a href={userProfile.linkedinLink} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-2 text-sm font-medium ${isDarkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}>
+                            <Linkedin className="w-4 h-4" />
+                            LinkedIn Profile
+                          </a>
+                        )}
+                        {userProfile.behanceLink && (
+                          <a href={userProfile.behanceLink} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-2 text-sm font-medium ${isDarkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}>
+                            <LinkIcon className="w-4 h-4" />
+                            Behance Portfolio
+                          </a>
+                        )}
+                        {userProfile.instagramLink && (
+                          <a href={userProfile.instagramLink.startsWith('http') ? userProfile.instagramLink : `https://instagram.com/${userProfile.instagramLink.replace('@', '')}`} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-2 text-sm font-medium ${isDarkMode ? 'text-pink-400 hover:text-pink-300' : 'text-pink-600 hover:text-pink-700'}`}>
+                            <Instagram className="w-4 h-4" />
+                            {userProfile.instagramLink}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {userProfile.softwareAndTools && (
+                    <div className={`mt-4 p-5 rounded-xl border ${isDarkMode ? 'border-white/[0.06] bg-white/[0.02]' : 'border-gray-100 bg-gray-50'}`}>
+                      <p className={`text-[11px] font-medium uppercase tracking-wider mb-3 ${isDarkMode ? 'text-white/35' : 'text-gray-500'}`}>Software & Tools</p>
+                      <div className="flex flex-wrap gap-2">
+                        {userProfile.softwareAndTools.split(',').map((tool, index) => (
+                          <span key={index} className={`px-3 py-1.5 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-cyan-500/15 text-cyan-400' : 'bg-cyan-100 text-cyan-700'}`}>
+                            {tool.trim()}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1105,49 +1302,35 @@ export default function UserDashboard() {
               </div>
             </div>
 
-            {/* Digital ID Card Preview */}
-            <div className={`rounded-2xl border dashboard-card-padding-lg ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-white border-gray-200'}`}>
-              <div className="flex items-center justify-between mb-5">
-                <h3 className={`text-base font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Digital Member Card</h3>
-                <button 
-                  onClick={() => setShowIdCard(!showIdCard)}
-                  className={`text-sm font-medium px-5 py-2.5 rounded-xl transition-all duration-300 ${isDarkMode ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+            {/* Member Information */}
+            <div className={`rounded-2xl border dashboard-card-padding-lg shadow-xl ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] shadow-black/20' : 'bg-white border-gray-200'}`}>
+            <h3 className={`text-base font-semibold mb-5 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Member Information</h3>
+            <div className="space-y-1">
+              {[
+                { icon: User, label: 'Full Name', value: userProfile.fullName, iconColor: 'text-violet-400' },
+                { icon: Mail, label: 'Email', value: userProfile.email, iconColor: 'text-blue-400' },
+                { icon: Phone, label: 'Contact Number', value: userProfile.contactNumber, iconColor: 'text-emerald-400' },
+                { icon: MapPin, label: 'Location', value: `${userProfile.areaName}, ${userProfile.emirate}`, iconColor: 'text-rose-400' },
+              ].map((item, index) => (
+                <div 
+                  key={index}
+                  className={`flex items-center justify-between py-3.5 px-3 -mx-3 rounded-xl transition-colors duration-200 ${isDarkMode ? 'hover:bg-white/[0.03]' : 'hover:bg-gray-50'}`}
                 >
-                  View ID Card
-                </button>
-              </div>
-              <p className={`text-sm ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
-                Click the button above to view your official VARA membership ID card
-              </p>
-            </div>
-
-            {/* Member Info & Important Dates Grid */}
-            <div className="dashboard-grid-2">
-              {/* Member Information */}
-              <div className={`rounded-2xl border dashboard-card-padding-lg shadow-xl ${isDarkMode ? 'bg-white/[0.02] border-white/[0.06] shadow-black/20' : 'bg-white border-gray-200'}`}>
-                <h3 className={`text-base font-semibold mb-5 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Member Information</h3>
-                <div className="space-y-1">
-                  {[
-                    { icon: User, label: 'Full Name', value: userProfile.fullName, iconColor: 'text-violet-400' },
-                    { icon: Mail, label: 'Email', value: userProfile.email, iconColor: 'text-blue-400' },
-                    { icon: Phone, label: 'Contact Number', value: userProfile.contactNumber, iconColor: 'text-emerald-400' },
-                    { icon: MapPin, label: 'Location', value: `${userProfile.areaName}, ${userProfile.emirate}`, iconColor: 'text-rose-400' },
-                  ].map((item, index) => (
-                    <div 
-                      key={index}
-                      className={`flex items-center justify-between py-3.5 px-3 -mx-3 rounded-xl transition-colors duration-200 ${isDarkMode ? 'hover:bg-white/[0.03]' : 'hover:bg-gray-50'}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <item.icon className={`w-4 h-4 ${isDarkMode ? item.iconColor : 'text-gray-400'}`} />
-                        <span className={`text-sm ${isDarkMode ? 'text-white/45' : 'text-gray-500'}`}>{item.label}</span>
-                      </div>
-                      <span className={`text-sm font-medium text-right max-w-[200px] truncate ${isDarkMode ? 'text-white/90' : 'text-gray-900'}`}>{item.value}</span>
-                    </div>
-                  ))}
+                  <div className="flex items-center gap-3">
+                    <item.icon className={`w-4 h-4 ${isDarkMode ? item.iconColor : 'text-gray-400'}`} />
+                    <span className={`text-sm ${isDarkMode ? 'text-white/45' : 'text-gray-500'}`}>{item.label}</span>
+                  </div>
+                  <span className={`text-sm font-medium text-right max-w-[200px] truncate ${isDarkMode ? 'text-white/90' : 'text-gray-900'}`}>{item.value}</span>
                 </div>
-              </div>
+              ))}
             </div>
           </div>
+          </div>
+        )}
+
+        {/* Varafied ID Card Section */}
+        {activeSection === 'id-card' && (
+          <VarafiedIdCard />
         )}
 
         {/* Events Section */}
@@ -1155,9 +1338,7 @@ export default function UserDashboard() {
           <div className="dashboard-stack-lg animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex items-center justify-between">
               <h2 className={`text-xl font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Upcoming Events</h2>
-              <button className={`text-sm font-medium px-5 py-2.5 rounded-xl border transition-all duration-300 hover:-translate-y-0.5 ${isDarkMode ? 'text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/10 hover:border-cyan-500/50 hover:shadow-lg hover:shadow-cyan-500/20' : 'text-gray-700 border-gray-200 hover:bg-gray-50'}`}>
-                View Calendar
-              </button>
+              
             </div>
 
             <div className={`dashboard-grid-2 max-h-[650px] overflow-y-auto pr-2 pb-2 scrollbar-thin ${isDarkMode ? 'scrollbar-thumb-white/10 scrollbar-track-transparent' : 'scrollbar-thumb-gray-300 scrollbar-track-gray-100'}`}>
@@ -1201,7 +1382,7 @@ export default function UserDashboard() {
                         <div className="space-y-2">
                           <p className={`text-sm flex items-center gap-2 ${isDarkMode ? 'text-white/45' : 'text-gray-500'}`}>
                             <Clock className={`w-3.5 h-3.5 ${isDarkMode ? 'text-amber-400' : ''}`} />
-                            {event.time}
+                            {formatTime(event.time)}
                           </p>
                           <p className={`text-sm flex items-center gap-2 ${isDarkMode ? 'text-white/45' : 'text-gray-500'}`}>
                             <MapPin className={`w-3.5 h-3.5 ${isDarkMode ? 'text-rose-400' : ''}`} />
@@ -1248,9 +1429,7 @@ export default function UserDashboard() {
           <div className="dashboard-stack-lg animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex items-center justify-between">
               <h2 className={`text-xl font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Announcements</h2>
-              <button className={`text-sm font-medium px-5 py-2.5 rounded-xl border transition-all duration-300 hover:-translate-y-0.5 ${isDarkMode ? 'text-violet-400 border-violet-500/30 hover:bg-violet-500/10 hover:border-violet-500/50 hover:shadow-lg hover:shadow-violet-500/20' : 'text-gray-700 border-gray-200 hover:bg-gray-50'}`}>
-                Mark all as read
-              </button>
+              
             </div>
 
             <div className={`dashboard-stack-md max-h-[650px] overflow-y-auto pr-2 pb-2 scrollbar-thin ${isDarkMode ? 'scrollbar-thumb-white/10 scrollbar-track-transparent' : 'scrollbar-thumb-gray-300 scrollbar-track-gray-100'}`}>
@@ -1277,7 +1456,6 @@ export default function UserDashboard() {
                           <h3 className={`font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{announcement.title}</h3>
                         </div>
                         <p className={`text-sm mb-3 leading-relaxed ${isDarkMode ? 'text-white/50' : 'text-gray-600'}`}>{announcement.content}</p>
-                        <p className={`text-xs ${isDarkMode ? 'text-white/25' : 'text-gray-400'}`}>{formatDate(announcement.date)}</p>
                       </div>
                     </div>
                     {announcement.registration_link && (
@@ -1371,7 +1549,7 @@ export default function UserDashboard() {
                   </p>
 
                   {/* Apply Button */}
-                  <div className="flex items-center justify-between pt-4 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-200'}">
+                  <div className={`flex items-center justify-between pt-4 border-t ${isDarkMode ? 'border-white/[0.06]' : 'border-gray-200'}`}>
                     <p className={`text-xs ${isDarkMode ? 'text-white/30' : 'text-gray-400'}`}>
                       Posted on {new Date(job.createdAt).toLocaleDateString()}
                     </p>
@@ -1398,6 +1576,7 @@ export default function UserDashboard() {
             )}
           </div>
         )}
+     
       </main>
 
       {/* Footer */}
@@ -1483,16 +1662,6 @@ export default function UserDashboard() {
       </footer>
       </div> {/* End of Main Content Wrapper */}
 
-      {/* Click outside to close notification panel */}
-      {notificationPanelOpen && (
-        <div 
-          className="fixed inset-0 z-40" 
-          onClick={() => {
-            setNotificationPanelOpen(false);
-          }}
-        />
-      )}
-
       {/* Custom Styles for Animations */}
       <style>{`
         @keyframes fade-in {
@@ -1555,187 +1724,6 @@ export default function UserDashboard() {
           background: ${isDarkMode ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)'};
         }
       `}</style>
-
-      {/* ID Card Modal */}
-      {showIdCard && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" onClick={() => setShowIdCard(false)}></div>
-          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <button 
-              onClick={() => setShowIdCard(false)}
-              className="sticky top-0 left-full mb-2 text-white hover:text-gray-300 transition-colors z-10"
-            >
-              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            
-            {/* ID Card Design - Matching Screenshot */}
-            <div className="relative bg-[#0047BB] rounded-2xl overflow-hidden shadow-2xl aspect-[3/4] min-h-[600px]">
-              {/* Header */}
-              <div className="absolute top-0 left-0 right-0 p-8">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light mb-1">THE CREATIVE</p>
-                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light mb-1">MALAYALI</p>
-                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light mb-1">DESIGNERS</p>
-                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light">OF UAE</p>
-                  </div>
-                  <div className="w-20 h-20 rounded-full border-2 border-[#4A9FFF] flex items-center justify-center">
-                    <div className="text-center">
-                      <p className="text-[#4A9FFF] text-xs font-bold">VARA</p>
-                      <p className="text-[#4A9FFF] text-[8px]">നാര</p>
-                    </div>
-                  </div>
-                </div>
-                {/* Membership ID */}
-                <div className="mt-6 bg-[#FFD700] bg-opacity-20 rounded-lg p-2 inline-block">
-                  <p className="text-[#FFD700] text-xs uppercase tracking-wider font-bold">ID: {membership.id || userProfile.memberId || 'N/A'}</p>
-                </div>
-              </div>
-
-              {/* Main Content */}
-              <div className="absolute top-40 left-0 right-0 px-8">
-                {/* Heading and Text Layout */}
-                <div className="flex items-start justify-between gap-4 mb-8">
-                  <div className="flex-1">
-                    <h1 className="text-6xl font-black mb-2">
-                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>Be</span>
-                    </h1>
-                    <h1 className="text-6xl font-black mb-2">
-                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>a </span>
-                      <span className="text-[#FFD700]" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>varafied</span>
-                      <span className="inline-block w-10 h-10 bg-[#FFD700] rounded-lg ml-2 align-middle"></span>
-                    </h1>
-                    <h1 className="text-6xl font-black">
-                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>member</span>
-                    </h1>
-                  </div>
-                  
-                  <div className="flex items-start pt-4">
-                    <p className="text-white text-sm max-w-xs text-right">
-                      Official inauguration of verified<br />
-                      Membership Registration
-                    </p>
-                  </div>
-                </div>
-
-                {/* Member Photo Section */}
-                <div className="flex items-end gap-6 mb-8">
-                  <div className="relative">
-                    {/* Yellow decorative shape behind photo */}
-                    <div className="absolute -left-4 top-4 w-32 h-32 bg-[#FFD700] rounded-[40px] transform rotate-12"></div>
-                    <div className="relative w-32 h-32 rounded-[40px] overflow-hidden bg-white z-10">
-                      <div className="w-full h-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center">
-                        {profilePhotoUrl && !photoError ? (
-                          <img 
-                            src={profilePhotoUrl}
-                            alt={userProfile.fullName}
-                            className="w-full h-full object-cover"
-                            onError={() => {
-                              console.warn('❌ Profile photo failed to load:', profilePhotoUrl);
-                              setPhotoError(true);
-                            }}
-                          />
-                        ) : (
-                          <>
-                            <User className="w-16 h-16 text-white" />
-                            {photoError && (
-                              <div className="absolute inset-0 flex items-center justify-center bg-black/10">
-                                <span className="text-[10px] text-white/70">Photo error</span>
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <div className="mt-3">
-                      <p className="text-white text-lg font-bold">{userProfile.fullName.toUpperCase()}</p>
-                      <p className="text-[#4A9FFF] text-xs uppercase tracking-wider">{membership.type || membership.category || 'MEMBER'}</p>
-                    </div>
-                  </div>
-
-                  {/* Date Info - From Database */}
-                  <div className="flex-1 grid grid-cols-2 gap-4">
-                    <div className="border-2 border-[#4A9FFF] rounded-xl p-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="w-8 h-8 rounded-full border-2 border-[#4A9FFF]"></div>
-                        <div className="w-8 h-8 border-2 border-[#4A9FFF] rounded-lg"></div>
-                      </div>
-                      <p className="text-white text-xs uppercase mb-1">STARTS</p>
-                      <p className="text-white text-xs uppercase mb-1">ON</p>
-                      <p className="text-white text-xs uppercase mb-2">
-                        {membership.joinedDate 
-                          ? new Date(membership.joinedDate).toLocaleString('en-US', { month: 'long' })
-                          : 'N/A'}
-                      </p>
-                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">
-                        {membership.joinedDate 
-                          ? new Date(membership.joinedDate).getDate()
-                          : '--'}
-                      </p>
-                      <p className="text-white text-xs uppercase mt-1">
-                        {membership.joinedDate 
-                          ? new Date(membership.joinedDate).getFullYear()
-                          : 'N/A'}
-                      </p>
-                    </div>
-
-                    <div className="border-2 border-[#4A9FFF] rounded-xl p-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="w-8 h-8 border-2 border-[#4A9FFF] rounded-full"></div>
-                        <div className="w-8 h-8 border-2 border-[#4A9FFF]" style={{ borderRadius: '40% 60% 70% 30% / 40% 50% 60% 50%' }}></div>
-                      </div>
-                      <p className="text-white text-xs uppercase mb-1">ENDS</p>
-                      <p className="text-white text-xs uppercase mb-1">ON</p>
-                      <p className="text-white text-xs uppercase mb-2">
-                        {membership.expiryDate 
-                          ? new Date(membership.expiryDate).toLocaleString('en-US', { month: 'long' })
-                          : 'N/A'}
-                      </p>
-                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">
-                        {membership.expiryDate 
-                          ? new Date(membership.expiryDate).getDate()
-                          : '--'}
-                      </p>
-                      <p className="text-white text-xs uppercase mt-1">
-                        {membership.expiryDate 
-                          ? new Date(membership.expiryDate).getFullYear()
-                          : 'N/A'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="absolute bottom-8 left-8 right-8">
-                <p className="text-white text-sm mb-1">For more info</p>
-                <div className="flex items-center justify-between">
-                  <p className="text-white font-bold text-lg">www.varauae.com</p>
-                  <div className="flex gap-2 text-[#4A9FFF] text-xs">
-                    <span>f</span>
-                    <span>@</span>
-                    <span>e:</span>
-                    <span>d</span>
-                    <span>in</span>
-                    <span>@varauae</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Decorative dots pattern */}
-              <div className="absolute left-8 top-1/2 transform -translate-y-1/2">
-                <div className="grid grid-cols-3 gap-2">
-                  {[...Array(15)].map((_, i) => (
-                    <div key={i} className={`w-3 h-3 rounded-full ${i < 12 ? 'bg-[#4A9FFF]' : 'bg-[#FFD700]'}`}></div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

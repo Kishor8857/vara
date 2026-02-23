@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { authAPI, adminAPI, membersAPI, applicationsAPI } from '../utils/api';
 import { toast } from 'sonner';
@@ -61,7 +61,11 @@ import {
   RefreshCw,
   MoreVertical,
   UserCheck,
+  Linkedin,
+  Instagram,
+  BadgeCheck,
 } from 'lucide-react';
+import { VarafiedIdCard } from '../components/idCard';
 
 // Types
 interface AdminProfile {
@@ -123,6 +127,14 @@ interface MemberAccount {
   other_skill?: string;
   portfolioLink?: string;
   portfolio_link?: string;
+  linkedinLink?: string;
+  linkedin_link?: string;
+  behanceLink?: string;
+  behance_link?: string;
+  instagramLink?: string;
+  instagram_link?: string;
+  softwareAndTools?: string;
+  software_and_tools?: string;
   interestedInVolunteering?: string | boolean;
   interested_in_volunteering?: boolean;
   volunteeringAreas?: string[];
@@ -235,6 +247,10 @@ interface PendingMemberApplication {
   skillsets: string[];
   otherSkill: string;
   portfolioLink: string;
+  linkedinLink?: string;
+  behanceLink?: string;
+  instagramLink?: string;
+  softwareAndTools?: string;
   interestedInVolunteering: string;
   volunteeringAreas: string[];
   country: string;
@@ -321,6 +337,7 @@ interface BalanceSheetItem {
   jobTitle: string;
   description: string;
   role: string;
+  companyName?: string;
   applicationLink: string;
   applyByDate: string;
   location: string;
@@ -547,6 +564,7 @@ const adminNavItems = [
   { id: 'profile', label: 'Admin Profile', icon: Shield },
   { id: 'accounts', label: 'Accounts', icon: Wallet, hasDropdown: true },
   { id: 'membership', label: 'Membership Details', icon: CreditCard },
+  { id: 'id-card', label: 'Varafied ID Card', icon: BadgeCheck },
   { id: 'proofs', label: 'Membership Approvals', icon: FileText },
   { id: 'events', label: 'Events Announcements', icon: Megaphone, hasDropdown: true },
   { id: 'jobs', label: 'Job Creation', icon: Briefcase },
@@ -566,13 +584,26 @@ const eventsDropdownItems = [
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuthStore();
-  const [activeSection, setActiveSection] = useState('profile');
-  const [accountsSubSection, setAccountsSubSection] = useState('income'); // income, expenses, balance
-  const [eventsSubSection, setEventsSubSection] = useState('events-list'); // events-list, announcements
+  
+  // Derive section from URL path
+  const getPathSegments = () => {
+    const pathParts = location.pathname.split('/').filter(Boolean);
+    // pathParts[0] will be 'user-admin', pathParts[1] will be the section
+    const section = pathParts[1] || 'profile';
+    const subsection = pathParts[2] || null;
+    return { section, subsection };
+  };
+  
+  const { section: urlSection, subsection: urlSubsection } = getPathSegments();
+  const activeSection = urlSection;
+  const accountsSubSection = activeSection === 'accounts' ? (urlSubsection || 'income') : 'income';
+  const eventsSubSection = activeSection === 'events' ? (urlSubsection || 'events-list') : 'events-list';
+  
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [accountsDropdownOpen, setAccountsDropdownOpen] = useState(false);
-  const [eventsDropdownOpen, setEventsDropdownOpen] = useState(false);
+  const [accountsDropdownOpen, setAccountsDropdownOpen] = useState(activeSection === 'accounts');
+  const [eventsDropdownOpen, setEventsDropdownOpen] = useState(activeSection === 'events');
   const [isLoading, setIsLoading] = useState(true);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -623,6 +654,14 @@ export default function AdminDashboard() {
   const [selectedAdmin, setSelectedAdmin] = useState<BoardMember | null>(null);
   const [rbacSearchTerm, setRbacSearchTerm] = useState('');
   
+  // Admin assignment states
+  const [adminSearchEmail, setAdminSearchEmail] = useState('');
+  const [foundUser, setFoundUser] = useState<{ id: string; name: string; email: string } | null>(null);
+  const [adminSearching, setAdminSearching] = useState(false);
+  const [adminSearchError, setAdminSearchError] = useState('');
+  const [selectedAdminRole, setSelectedAdminRole] = useState<'admin' | 'superadmin'>('admin');
+  const [assigningAdminRole, setAssigningAdminRole] = useState(false);
+  
   // Report states
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportType, setReportType] = useState<'income' | 'expense' | 'balance' | 'membership' | 'approvals' | 'events' | 'announcements'>('income');
@@ -653,10 +692,20 @@ export default function AdminDashboard() {
   
   // Admin membership state
   const [membership, setMembership] = useState<Membership>(initialMembership);
-  const [showIdCard, setShowIdCard] = useState(false);
+
+  // Notification state
+  const [notifications, setNotifications] = useState<any>({
+    upcomingEvents: [],
+    announcements: [],
+    jobs: [],
+    pendingMembers: null,
+    pendingApprovals: { events: 0, jobs: 0, announcements: 0 }
+  });
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
 
   // Event banner preview state
   const [eventBannerPreview, setEventBannerPreview] = useState<string | null>(null);
+  const [eventBannerFile, setEventBannerFile] = useState<File | null>(null);
 
   // Log selected member data for debugging
   useEffect(() => {
@@ -838,9 +887,67 @@ export default function AdminDashboard() {
         setMemberAccounts(membersRes.value.data.data);
       }
 
-      // Update pending applications
+      // Update pending applications with proper transformation and deduplication
       if (applicationsRes.status === 'fulfilled' && applicationsRes.value.data?.data) {
-        setPendingApplications(applicationsRes.value.data.data);
+        // Deduplicate by email - keep only the latest application
+        const uniqueAppsMap = new Map<string, any>();
+        
+        // Sort by date descending to keep the most recent
+        const sortedApps = (applicationsRes.value.data.data || []).sort((a: any, b: any) => {
+          const dateA = new Date(a.application_date || a.created_at || 0).getTime();
+          const dateB = new Date(b.application_date || b.created_at || 0).getTime();
+          return dateB - dateA;
+        });
+
+        // Keep only the first (most recent) entry for each email
+        sortedApps.forEach((app: any) => {
+          const email = (app.email || '').toLowerCase();
+          if (!uniqueAppsMap.has(email)) {
+            uniqueAppsMap.set(email, app);
+          }
+        });
+
+        console.log(`📊 Applications deduplication: ${sortedApps.length} total → ${uniqueAppsMap.size} unique`);
+
+        const transformedApps = Array.from(uniqueAppsMap.values()).map((app: any) => ({
+          id: app.id || app.application_id || `app-${Math.random()}`,
+          fullName: app.full_name || app.fullName || '',
+          email: app.email || '',
+          gender: app.gender || '',
+          ageCategory: app.age_category || app.ageCategory || '',
+          bloodGroup: app.blood_group || app.bloodGroup || '',
+          profilePhoto: app.profile_photo_url || app.profilePhoto || '',
+          varaWhatsappGroup: app.vara_whatsapp_group || app.varaWhatsappGroup || false,
+          companyName: app.company_name || app.companyName || '',
+          jobTitle: app.job_title || app.jobTitle || '',
+          visaStatus: app.visa_status || app.visaStatus || '',
+          yearsInUAE: app.years_in_uae || app.yearsInUAE || 0,
+          monthsInUAE: app.months_in_uae || app.monthsInUAE || 0,
+          totalIndustryExperience: app.total_industry_experience || app.totalIndustryExperience || '',
+          primaryAreaOfWork: app.primary_area_of_work || app.primaryAreaOfWork || '',
+          skillsets: app.skillsets || [],
+          otherSkill: app.other_skill || app.otherSkill || '',
+          portfolioLink: app.portfolio_link || app.portfolioLink || '',
+          linkedinLink: app.linkedin_link || app.linkedinLink || '',
+          behanceLink: app.behance_link || app.behanceLink || '',
+          instagramLink: app.instagram_link || app.instagramLink || '',
+          softwareAndTools: app.software_and_tools || app.softwareAndTools || '',
+          interestedInVolunteering: app.interested_in_volunteering ? 'Yes' : (app.interestedInVolunteering || 'No'),
+          volunteeringAreas: app.volunteering_areas || app.volunteeringAreas || [],
+          country: app.country || '',
+          emirate: app.emirate || '',
+          areaName: app.area_name || app.areaName || '',
+          countryCode: app.country_code || app.countryCode || '',
+          contactNumber: app.contact_number || app.contactNumber || '',
+          whatsappCountryCode: app.whatsapp_country_code || app.whatsappCountryCode || '',
+          whatsappNumber: app.whatsapp_number || app.whatsappNumber || '',
+          keralaDistrict: app.kerala_district || app.keralaDistrict || '',
+          proceedWithMembershipFee: app.proceed_with_membership_fee ? 'Yes' : (app.proceedWithMembershipFee || 'No'),
+          message: app.message || '',
+          applicationDate: app.application_date || app.applicationDate || '',
+          status: app.status || 'pending',
+        }));
+        setPendingApplications(transformedApps);
       }
 
       // Update income records - now using adminAPI
@@ -871,11 +978,6 @@ export default function AdminDashboard() {
           paymentMode: record.payment_mode,
         }));
         setExpenseRecords(formattedExpenseRecords);
-      }
-
-      // Update applications
-      if (applicationsRes.status === 'fulfilled' && applicationsRes.value.data?.data) {
-        setPendingApplications(applicationsRes.value.data.data);
       }
 
       // Update pending users (account approvals)
@@ -983,6 +1085,35 @@ export default function AdminDashboard() {
     fetchDashboardData();
   }, [fetchDashboardData]);
 
+  // Fetch role-based notifications
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      setNotificationsLoading(true);
+      try {
+        const response = await adminAPI.getRoleBasedNotifications();
+        if (response.data?.data) {
+          setNotifications(response.data.data);
+          console.log('✅ Notifications fetched:', response.data.data);
+        }
+      } catch (error: any) {
+        console.error('❌ Error fetching notifications:', error);
+      } finally {
+        setNotificationsLoading(false);
+      }
+    };
+
+    fetchNotifications();
+  }, []);
+
+  // Handle default route - redirect to profile if at base path
+  useEffect(() => {
+    const pathParts = location.pathname.split('/').filter(Boolean);
+    // If at /user-admin with no section, redirect to profile
+    if (pathParts.length === 1 && pathParts[0] === 'user-admin') {
+      navigate('/user-admin/profile', { replace: true });
+    }
+  }, [location.pathname, navigate]);
+
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -991,6 +1122,15 @@ export default function AdminDashboard() {
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  const formatTime = (timeStr: string) => {
+    if (!timeStr) return '';
+    const [hours, minutes] = timeStr.split(':');
+    const hour = parseInt(hours, 10);
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const displayHour = hour % 12 || 12;
+    return `${displayHour}:${minutes} ${ampm}`;
   };
 
   const getStatusColor = (status: string) => {
@@ -1213,7 +1353,6 @@ export default function AdminDashboard() {
         registration_link: formData.get('registrationLink') as string,
         max_participants: formData.get('maxParticipants') ? Number(formData.get('maxParticipants')) : null,
         category: formData.get('category') as string,
-        banner_image: eventBannerPreview || null,
         status: 'draft', // Create as draft, can be published later
         type: 'upcoming',
       };
@@ -1221,10 +1360,42 @@ export default function AdminDashboard() {
       console.log('📤 Creating event:', eventData);
       const response = await adminAPI.createEvent(eventData);
       console.log('✅ Event created successfully:', response.data);
+      
+      const eventId = response.data.data.id;
+      let bannerUrl = null;
+
+      // Upload banner if selected
+      if (eventBannerFile) {
+        try {
+          console.log('📸 Uploading event banner...');
+          const bannerFormData = new FormData();
+          bannerFormData.append('eventBanner', eventBannerFile);
+
+          const token = localStorage.getItem('token');
+          const bannerResponse = await fetch(`http://localhost:5003/api/admin/events/${eventId}/banner`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+            },
+            body: bannerFormData,
+          });
+
+          if (!bannerResponse.ok) {
+            throw new Error('Failed to upload banner');
+          }
+
+          const bannerData = await bannerResponse.json();
+          bannerUrl = bannerData.data.banner_image;
+          console.log('✅ Banner uploaded:', bannerUrl);
+        } catch (bannerError) {
+          console.error('⚠️ Banner upload failed:', bannerError);
+          toast.error('Event created but banner upload failed');
+        }
+      }
 
       // Add to local state
       const createdEvent: Event = {
-        id: response.data.data.id,
+        id: eventId,
         title: eventData.title,
         description: eventData.description || '',
         date: eventData.date,
@@ -1233,7 +1404,7 @@ export default function AdminDashboard() {
         registrationLink: eventData.registration_link || '',
         maxParticipants: eventData.max_participants || undefined,
         category: eventData.category,
-        bannerImage: eventData.banner_image || undefined,
+        bannerImage: bannerUrl || undefined,
         status: 'draft',
         createdAt: new Date().toISOString().split('T')[0],
       };
@@ -1244,6 +1415,7 @@ export default function AdminDashboard() {
       
       setShowAddEventModal(false);
       setEventBannerPreview(null);
+      setEventBannerFile(null);
     } catch (error: any) {
       console.error('❌ Error creating event:', error);
       toast.error(error.response?.data?.message || 'Failed to create event');
@@ -1278,7 +1450,6 @@ export default function AdminDashboard() {
         priority: formData.get('priority') as 'high' | 'medium' | 'low',
         type: formData.get('type') as 'news' | 'alert' | 'update' | 'general',
         expiry_date: formData.get('expiryDate') as string || null,
-        registration_link: formData.get('registrationLink') as string || null,
         status: 'draft',
         date: new Date().toISOString().split('T')[0], // Add current date
         content: formData.get('message') as string, // Announcements table uses 'content' field
@@ -1344,7 +1515,7 @@ export default function AdminDashboard() {
         employment_type: formData.get('employmentType') as string,
         experience_level: formData.get('experienceLevel') as string,
         salary: formData.get('salary') as string || null,
-        status: 'draft'
+        status: 'published'
       };
 
       console.log('📤 Creating job:', jobData);
@@ -1431,6 +1602,10 @@ export default function AdminDashboard() {
       skillsets: application.skillsets,
       otherSkill: application.otherSkill,
       portfolioLink: application.portfolioLink,
+      linkedinLink: application.linkedinLink,
+      behanceLink: application.behanceLink,
+      instagramLink: application.instagramLink,
+      softwareAndTools: application.softwareAndTools,
       interestedInVolunteering: application.interestedInVolunteering,
       volunteeringAreas: application.volunteeringAreas,
       country: application.country,
@@ -1477,14 +1652,75 @@ export default function AdminDashboard() {
     setSelectedRole(null);
   };
 
-  const handleAddBoardMember = (newMember: Omit<BoardMember, 'id' | 'assignedDate'>) => {
-    const member: BoardMember = {
-      ...newMember,
-      id: `bm-${boardMembers.length + 1}`,
-      assignedDate: new Date().toISOString().split('T')[0],
-    };
-    setBoardMembers([...boardMembers, member]);
-    setShowAddBoardMemberModal(false);
+  const handleAddBoardMember = async () => {
+    if (!foundUser) {
+      setAdminSearchError('Please search and select a user first');
+      return;
+    }
+    
+    if (!selectedAdminRole) {
+      setAdminSearchError('Please select a role');
+      return;
+    }
+
+    setAssigningAdminRole(true);
+    setAdminSearchError('');
+
+    try {
+      // Call API to assign admin role
+      await adminAPI.assignAdminRole(foundUser.id, selectedAdminRole);
+      
+      // Add to board members list
+      const newMember: BoardMember = {
+        id: foundUser.id,
+        name: foundUser.name,
+        email: foundUser.email,
+        role: selectedAdminRole,
+        status: 'active',
+        assignedDate: new Date().toISOString().split('T')[0],
+      };
+      
+      setBoardMembers([...boardMembers.filter(m => m.email !== foundUser.email), newMember]);
+      
+      // Reset form
+      setShowAddBoardMemberModal(false);
+      setAdminSearchEmail('');
+      setFoundUser(null);
+      setSelectedAdminRole('admin');
+      
+      toast.success(`✅ ${foundUser.name} assigned as ${selectedAdminRole}!`);
+    } catch (error: any) {
+      const errorMsg = error.response?.data?.message || error.message || 'Failed to assign admin role';
+      setAdminSearchError(errorMsg);
+      toast.error(`❌ ${errorMsg}`);
+    } finally {
+      setAssigningAdminRole(false);
+    }
+  };
+
+  const handleSearchUserByEmail = async () => {
+    if (!adminSearchEmail.trim()) {
+      setAdminSearchError('Please enter an email address');
+      return;
+    }
+
+    setAdminSearching(true);
+    setAdminSearchError('');
+    setFoundUser(null);
+
+    try {
+      const response = await adminAPI.searchUsersByEmail(adminSearchEmail);
+      if (response.data?.data) {
+        setFoundUser(response.data.data);
+      } else {
+        setAdminSearchError('User not found. Please check the email address.');
+      }
+    } catch (error: any) {
+      const errorMsg = error.response?.data?.message || 'User not found';
+      setAdminSearchError(errorMsg);
+    } finally {
+      setAdminSearching(false);
+    }
   };
 
   const handleEditBoardMember = (memberId: string, updatedMember: Partial<BoardMember>) => {
@@ -1633,11 +1869,11 @@ export default function AdminDashboard() {
                     <button
                       onClick={() => {
                         if (item.id === 'accounts') {
-                          setActiveSection('accounts');
+                          navigate('/user-admin/accounts/income');
                           setAccountsDropdownOpen(!accountsDropdownOpen);
                           setEventsDropdownOpen(false);
                         } else if (item.id === 'events') {
-                          setActiveSection('events');
+                          navigate('/user-admin/events/events-list');
                           setEventsDropdownOpen(!eventsDropdownOpen);
                           setAccountsDropdownOpen(false);
                         }
@@ -1668,7 +1904,7 @@ export default function AdminDashboard() {
                           <button
                             key={subItem.id}
                             onClick={() => {
-                              setAccountsSubSection(subItem.id);
+                              navigate(`/user-admin/accounts/${subItem.id}`);
                               setMobileMenuOpen(false);
                             }}
                             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition-all duration-200 ${
@@ -1691,7 +1927,7 @@ export default function AdminDashboard() {
                           <button
                             key={subItem.id}
                             onClick={() => {
-                              setEventsSubSection(subItem.id);
+                              navigate(`/user-admin/events/${subItem.id}`);
                               setMobileMenuOpen(false);
                             }}
                             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition-all duration-200 ${
@@ -1710,7 +1946,7 @@ export default function AdminDashboard() {
                 ) : (
                   <button
                     onClick={() => {
-                      setActiveSection(item.id);
+                      navigate(`/user-admin/${item.id}`);
                       setAccountsDropdownOpen(false);
                       setEventsDropdownOpen(false);
                       setMobileMenuOpen(false);
@@ -1814,7 +2050,7 @@ export default function AdminDashboard() {
 
         {/* Notification Panel - Positioned relative to sidebar */}
         {notificationPanelOpen && (
-          <div className={`fixed top-20 left-80 w-80 max-h-[70vh] rounded-2xl shadow-2xl border z-[60] overflow-hidden animate-in slide-in-from-left-2 fade-in duration-200 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
+          <div className={`fixed top-20 left-80 w-96 max-h-[70vh] rounded-2xl shadow-2xl border z-[60] overflow-hidden animate-in slide-in-from-left-2 fade-in duration-200 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
             <div className={`px-4 py-3 border-b flex items-center justify-between ${isDarkMode ? 'border-white/10' : 'border-gray-100'}`}>
               <h3 className={`text-sm font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>Notifications</h3>
               <button 
@@ -1824,13 +2060,136 @@ export default function AdminDashboard() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-2 max-h-80 overflow-y-auto">
-              {mockAnnouncements.map((item) => (
-                <div key={item.id} className={`p-3 rounded-xl mb-1 transition-colors cursor-pointer ${isDarkMode ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}>
-                  <p className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{item.title}</p>
-                  <p className={`text-xs mt-1 line-clamp-2 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>{item.message}</p>
+            <div className="p-3 max-h-96 overflow-y-auto space-y-3">
+              {/* Pending Members Badge (Admin/Superadmin) */}
+              {notifications.pendingMembers?.count > 0 && (
+                <div className={`p-3 rounded-lg border ${isDarkMode ? 'bg-red-500/10 border-red-500/30' : 'bg-red-50 border-red-200'}`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <UserPlus className={`w-4 h-4 ${isDarkMode ? 'text-red-400' : 'text-red-600'}`} />
+                      <span className={`text-sm font-semibold ${isDarkMode ? 'text-red-400' : 'text-red-700'}`}>
+                        Pending Members
+                      </span>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${isDarkMode ? 'bg-red-500/20 text-red-300' : 'bg-red-100 text-red-800'}`}>
+                      {notifications.pendingMembers.count}
+                    </span>
+                  </div>
+                  <p className={`text-xs mt-1 ${isDarkMode ? 'text-red-300/70' : 'text-red-600/70'}`}>
+                    Awaiting approval
+                  </p>
                 </div>
-              ))}
+              )}
+
+              {/* Pending Approvals (Superadmin Only) */}
+              {(notifications.pendingApprovals?.events > 0 || 
+                notifications.pendingApprovals?.jobs > 0 || 
+                notifications.pendingApprovals?.announcements > 0) && (
+                <div className={`p-3 rounded-lg border ${isDarkMode ? 'bg-purple-500/10 border-purple-500/30' : 'bg-purple-50 border-purple-200'}`}>
+                  <p className={`text-sm font-semibold mb-2 ${isDarkMode ? 'text-purple-400' : 'text-purple-700'}`}>
+                    Pending Approvals
+                  </p>
+                  <div className="space-y-1 text-xs">
+                    {notifications.pendingApprovals?.events > 0 && (
+                      <div className="flex justify-between">
+                        <span className={isDarkMode ? 'text-purple-300/70' : 'text-purple-600/70'}>Events</span>
+                        <span className={`font-semibold ${isDarkMode ? 'text-purple-300' : 'text-purple-700'}`}>
+                          {notifications.pendingApprovals.events}
+                        </span>
+                      </div>
+                    )}
+                    {notifications.pendingApprovals?.jobs > 0 && (
+                      <div className="flex justify-between">
+                        <span className={isDarkMode ? 'text-purple-300/70' : 'text-purple-600/70'}>Jobs</span>
+                        <span className={`font-semibold ${isDarkMode ? 'text-purple-300' : 'text-purple-700'}`}>
+                          {notifications.pendingApprovals.jobs}
+                        </span>
+                      </div>
+                    )}
+                    {notifications.pendingApprovals?.announcements > 0 && (
+                      <div className="flex justify-between">
+                        <span className={isDarkMode ? 'text-purple-300/70' : 'text-purple-600/70'}>Announcements</span>
+                        <span className={`font-semibold ${isDarkMode ? 'text-purple-300' : 'text-purple-700'}`}>
+                          {notifications.pendingApprovals.announcements}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Upcoming Events */}
+              {notifications.upcomingEvents && notifications.upcomingEvents.length > 0 && (
+                <div>
+                  <p className={`text-xs font-semibold mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>
+                    📅 UPCOMING EVENTS
+                  </p>
+                  {notifications.upcomingEvents.map((event: any) => (
+                    <div key={event.id} className={`p-2 rounded-lg mb-2 ${isDarkMode ? 'hover:bg-white/5 bg-white/[0.02]' : 'hover:bg-gray-50 bg-gray-50/50'}`}>
+                      <p className={`text-xs font-medium line-clamp-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                        {event.title}
+                      </p>
+                      <p className={`text-xs mt-0.5 ${isDarkMode ? 'text-white/40' : 'text-gray-500'}`}>
+                        {new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Announcements */}
+              {notifications.announcements && notifications.announcements.length > 0 && (
+                <div>
+                  <p className={`text-xs font-semibold mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>
+                    📢 ANNOUNCEMENTS
+                  </p>
+                  {notifications.announcements.map((announcement: any) => (
+                    <div key={announcement.id} className={`p-2 rounded-lg mb-2 ${isDarkMode ? 'hover:bg-white/5 bg-white/[0.02]' : 'hover:bg-gray-50 bg-gray-50/50'}`}>
+                      <p className={`text-xs font-medium line-clamp-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                        {announcement.title}
+                      </p>
+                      <p className={`text-xs mt-0.5 line-clamp-1 ${isDarkMode ? 'text-white/40' : 'text-gray-500'}`}>
+                        {announcement.message}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Jobs */}
+              {notifications.jobs && notifications.jobs.length > 0 && (
+                <div>
+                  <p className={`text-xs font-semibold mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-600'}`}>
+                    💼 JOB POSTINGS
+                  </p>
+                  {notifications.jobs.map((job: any) => (
+                    <div key={job.id} className={`p-2 rounded-lg mb-2 ${isDarkMode ? 'hover:bg-white/5 bg-white/[0.02]' : 'hover:bg-gray-50 bg-gray-50/50'}`}>
+                      <p className={`text-xs font-medium line-clamp-1 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                        {job.job_title}
+                      </p>
+                      <p className={`text-xs mt-0.5 ${isDarkMode ? 'text-white/40' : 'text-gray-500'}`}>
+                        {job.company_name && `${job.company_name} • `}{job.location}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {notificationsLoading && (
+                <div className="text-center py-4">
+                  <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Loading notifications...</p>
+                </div>
+              )}
+
+              {!notificationsLoading && 
+                (!notifications.upcomingEvents || notifications.upcomingEvents.length === 0) && 
+                (!notifications.announcements || notifications.announcements.length === 0) && 
+                (!notifications.jobs || notifications.jobs.length === 0) && 
+                (!notifications.pendingMembers || notifications.pendingMembers.count === 0) && (
+                <div className="text-center py-4">
+                  <p className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>No notifications</p>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -2095,13 +2454,6 @@ export default function AdminDashboard() {
                         <button className={`flex-1 px-5 py-3 rounded-xl font-medium text-sm transition-all duration-300 ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10 border border-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200 border border-gray-200'}`}>
                           <Settings className="w-4 h-4 inline mr-2" />
                           Edit Profile
-                        </button>
-                        <button 
-                          onClick={() => setShowIdCard(true)}
-                          className={`flex-1 px-5 py-3 rounded-xl font-medium text-sm transition-all duration-300 ${isDarkMode ? 'bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 border border-blue-500/30' : 'bg-blue-100 text-blue-900 hover:bg-blue-200 border border-blue-200'}`}
-                        >
-                          <UserCheck className="w-4 h-4 inline mr-2" />
-                          View ID Card
                         </button>
                       </div>
                     </div>
@@ -3048,7 +3400,7 @@ export default function AdminDashboard() {
                                   </div>
                                   <div>
                                     <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Time</p>
-                                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{event.time}</p>
+                                    <p className={`text-sm font-medium ${isDarkMode ? 'text-white/80' : 'text-gray-800'}`}>{formatTime(event.time)}</p>
                                   </div>
                                   <div>
                                     <p className={`text-xs ${isDarkMode ? 'text-white/40' : 'text-gray-400'}`}>Location</p>
@@ -3511,6 +3863,39 @@ export default function AdminDashboard() {
                                 <span className={`text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{account.emirate}</span>
                               </div>
                             )}
+                            {((account.software_and_tools || account.softwareAndTools)) && (
+                              <div className="flex items-start justify-between gap-2">
+                                <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Software:</span>
+                                <span className={`text-sm font-medium text-right ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>{account.software_and_tools || account.softwareAndTools}</span>
+                              </div>
+                            )}
+                            {((account.linkedin_link || account.linkedinLink) || 
+                              (account.behance_link || account.behanceLink) || 
+                              (account.instagram_link || account.instagramLink)) && (
+                              <div className="flex items-center gap-1.5 pt-1">
+                                <span className={`text-xs ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`}>Links:</span>
+                                <div className="flex gap-1">
+                                  {(account.linkedin_link || account.linkedinLink) && (
+                                    <a href={account.linkedin_link || account.linkedinLink} target="_blank" rel="noopener noreferrer" className="p-1 rounded hover:scale-110 transition-transform">
+                                      <Linkedin className={`w-4 h-4 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                                    </a>
+                                  )}
+                                  {(account.behance_link || account.behanceLink) && (
+                                    <a href={account.behance_link || account.behanceLink} target="_blank" rel="noopener noreferrer" className="p-1 rounded hover:scale-110 transition-transform">
+                                      <LinkIcon className={`w-4 h-4 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                                    </a>
+                                  )}
+                                  {(account.instagram_link || account.instagramLink) && (
+                                    <a href={(account.instagram_link || account.instagramLink).startsWith('@') 
+                                      ? `https://instagram.com/${(account.instagram_link || account.instagramLink).slice(1)}`
+                                      : (account.instagram_link || account.instagramLink)
+                                    } target="_blank" rel="noopener noreferrer" className="p-1 rounded hover:scale-110 transition-transform">
+                                      <Instagram className={`w-4 h-4 ${isDarkMode ? 'text-pink-400' : 'text-pink-600'}`} />
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                            )}
                           </div>
 
                           <button 
@@ -3559,6 +3944,11 @@ export default function AdminDashboard() {
                   )}
                 </div>
               </div>
+            )}
+
+            {/* Varafied ID Card Section */}
+            {activeSection === 'id-card' && (
+              <VarafiedIdCard />
             )}
 
             {/* Membership Approvals Section */}
@@ -3794,14 +4184,18 @@ export default function AdminDashboard() {
 
                       {/* Pending Applications */}
                       {pendingApplications
-                        .filter(app => {
-                          // Filter out applications that belong to users already shown in pendingUsers
+                        .filter((app, index, self) => {
+                          // First, remove any duplicates within pendingApplications array itself (by email)
+                          const firstOccurrence = self.findIndex(a => a.email.toLowerCase() === app.email.toLowerCase());
+                          const isFirstEmail = index === firstOccurrence;
+                          
+                          // Then, filter out applications that belong to users already shown in pendingUsers
                           const userEmails = pendingUsers.map(u => u.email.toLowerCase());
                           const isNotDuplicate = !userEmails.includes(app.email.toLowerCase());
                           
-                          if (!proofsSearchTerm) return app.status === 'pending' && isNotDuplicate;
+                          if (!proofsSearchTerm) return app.status === 'pending' && isNotDuplicate && isFirstEmail;
                           const searchTerm = proofsSearchTerm.toLowerCase();
-                          return app.status === 'pending' && isNotDuplicate && (
+                          return app.status === 'pending' && isNotDuplicate && isFirstEmail && (
                             app.fullName.toLowerCase().includes(searchTerm) ||
                             app.email.toLowerCase().includes(searchTerm) ||
                             app.jobTitle.toLowerCase().includes(searchTerm) ||
@@ -4540,6 +4934,69 @@ export default function AdminDashboard() {
                         </a>
                       </div>
                     )}
+                    {(selectedApplication.linkedinLink || selectedApplication.behanceLink || selectedApplication.instagramLink) && (
+                      <div>
+                        <p className={`text-sm font-medium mb-3 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
+                          Social Media & Professional Links
+                        </p>
+                        <div className="space-y-2">
+                          {selectedApplication.linkedinLink && (
+                            <div className={`p-3 rounded-lg flex items-center gap-3 ${isDarkMode ? 'bg-white/5 border border-white/10' : 'bg-white border border-gray-200'}`}>
+                              <Linkedin className={`w-4 h-4 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                              <a 
+                                href={selectedApplication.linkedinLink} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className={`text-sm flex-grow truncate ${isDarkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}
+                              >
+                                {selectedApplication.linkedinLink}
+                              </a>
+                              <ExternalLink className="w-3 h-3" />
+                            </div>
+                          )}
+                          {selectedApplication.behanceLink && (
+                            <div className={`p-3 rounded-lg flex items-center gap-3 ${isDarkMode ? 'bg-white/5 border border-white/10' : 'bg-white border border-gray-200'}`}>
+                              <LinkIcon className={`w-4 h-4 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                              <a 
+                                href={selectedApplication.behanceLink} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className={`text-sm flex-grow truncate ${isDarkMode ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}
+                              >
+                                Behance: {selectedApplication.behanceLink}
+                              </a>
+                              <ExternalLink className="w-3 h-3" />
+                            </div>
+                          )}
+                          {selectedApplication.instagramLink && (
+                            <div className={`p-3 rounded-lg flex items-center gap-3 ${isDarkMode ? 'bg-white/5 border border-white/10' : 'bg-white border border-gray-200'}`}>
+                              <Instagram className={`w-4 h-4 ${isDarkMode ? 'text-pink-400' : 'text-pink-600'}`} />
+                              <a 
+                                href={selectedApplication.instagramLink.startsWith('http') ? selectedApplication.instagramLink : `https://instagram.com/${selectedApplication.instagramLink.replace('@', '')}`}
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className={`text-sm flex-grow truncate ${isDarkMode ? 'text-pink-400 hover:text-pink-300' : 'text-pink-600 hover:text-pink-700'}`}
+                              >
+                                {selectedApplication.instagramLink}
+                              </a>
+                              <ExternalLink className="w-3 h-3" />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {selectedApplication.softwareAndTools && (
+                      <div>
+                        <p className={`text-sm font-medium mb-3 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Software & Tools</p>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedApplication.softwareAndTools.split(',').map((tool: string, idx: number) => (
+                            <span key={idx} className={`px-3 py-1.5 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30' : 'bg-cyan-100 text-cyan-800 border border-cyan-300'}`}>
+                              {tool.trim()}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -4908,7 +5365,7 @@ export default function AdminDashboard() {
       {/* Add Event Modal */}
       {showAddEventModal && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => { setShowAddEventModal(false); setEventBannerPreview(null); }}></div>
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => { setShowAddEventModal(false); setEventBannerPreview(null); setEventBannerFile(null); }}></div>
           <div className={`relative w-full max-w-2xl rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
             <div className={`p-6 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
               <h3 className={`text-lg font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
@@ -4960,6 +5417,7 @@ export default function AdminDashboard() {
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
+                      setEventBannerFile(file);
                       const reader = new FileReader();
                       reader.onloadend = () => {
                         setEventBannerPreview(reader.result as string);
@@ -4984,7 +5442,7 @@ export default function AdminDashboard() {
                 <input type="number" name="maxParticipants" min="1" className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-violet-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-violet-500 placeholder:text-gray-400'}`} placeholder="Enter max participants..." />
               </div>
               <div className="flex gap-3 pt-4">
-                <button type="button" onClick={() => { setShowAddEventModal(false); setEventBannerPreview(null); }} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
+                <button type="button" onClick={() => { setShowAddEventModal(false); setEventBannerPreview(null); setEventBannerFile(null); }} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
                   Cancel
                 </button>
                 <button type="submit" className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-violet-500 text-white hover:bg-violet-600' : 'bg-violet-600 text-white hover:bg-violet-700'}`}>
@@ -5038,10 +5496,6 @@ export default function AdminDashboard() {
               <div>
                 <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Expiry Date (Optional)</label>
                 <input type="date" name="expiryDate" className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-orange-500' : 'bg-white border-gray-200 text-gray-900 focus:border-orange-500'}`} />
-              </div>
-              <div>
-                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Registration/Action Link (Optional)</label>
-                <input type="url" name="registrationLink" placeholder="https://example.com/registration" className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-orange-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-orange-500 placeholder:text-gray-400'}`} />
               </div>
               <div className="flex gap-3 pt-4">
                 <button type="button" onClick={() => setShowAddAnnouncementModal(false)} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
@@ -5207,6 +5661,87 @@ export default function AdminDashboard() {
                       </a>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Social Media & Professional Links */}
+              {((selectedMember.linkedin_link || selectedMember.linkedinLink) || 
+                (selectedMember.behance_link || selectedMember.behanceLink) || 
+                (selectedMember.instagram_link || selectedMember.instagramLink)) && (
+                <div>
+                  <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <LinkIcon className="w-4 h-4" />
+                    Social Media & Professional Links
+                  </h5>
+                  <div className="space-y-2">
+                    {(selectedMember.linkedin_link || selectedMember.linkedinLink) && (
+                      <a 
+                        href={selectedMember.linkedin_link || selectedMember.linkedinLink} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className={`p-3 rounded-lg flex items-center gap-3 hover:scale-105 transition-transform ${isDarkMode ? 'bg-white/[0.02] hover:bg-white/[0.05]' : 'bg-gray-50 hover:bg-gray-100'}`}
+                      >
+                        <Linkedin className={`w-5 h-5 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                        <span className={`text-sm font-medium flex-1 truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                          {selectedMember.linkedin_link || selectedMember.linkedinLink}
+                        </span>
+                        <ExternalLink className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
+                      </a>
+                    )}
+                    {(selectedMember.behance_link || selectedMember.behanceLink) && (
+                      <a 
+                        href={selectedMember.behance_link || selectedMember.behanceLink} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className={`p-3 rounded-lg flex items-center gap-3 hover:scale-105 transition-transform ${isDarkMode ? 'bg-white/[0.02] hover:bg-white/[0.05]' : 'bg-gray-50 hover:bg-gray-100'}`}
+                      >
+                        <LinkIcon className={`w-5 h-5 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+                        <span className={`text-sm font-medium flex-1 truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                          {selectedMember.behance_link || selectedMember.behanceLink}
+                        </span>
+                        <ExternalLink className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
+                      </a>
+                    )}
+                    {(selectedMember.instagram_link || selectedMember.instagramLink) && (
+                      <a 
+                        href={(selectedMember.instagram_link || selectedMember.instagramLink).startsWith('@') 
+                          ? `https://instagram.com/${(selectedMember.instagram_link || selectedMember.instagramLink).slice(1)}`
+                          : (selectedMember.instagram_link || selectedMember.instagramLink)
+                        }
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className={`p-3 rounded-lg flex items-center gap-3 hover:scale-105 transition-transform ${isDarkMode ? 'bg-white/[0.02] hover:bg-white/[0.05]' : 'bg-gray-50 hover:bg-gray-100'}`}
+                      >
+                        <Instagram className={`w-5 h-5 ${isDarkMode ? 'text-pink-400' : 'text-pink-600'}`} />
+                        <span className={`text-sm font-medium flex-1 truncate ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                          {selectedMember.instagram_link || selectedMember.instagramLink}
+                        </span>
+                        <ExternalLink className={`w-4 h-4 ${isDarkMode ? 'text-white/50' : 'text-gray-500'}`} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Software & Tools */}
+              {(selectedMember.software_and_tools || selectedMember.softwareAndTools) && (
+                <div>
+                  <h5 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <Briefcase className="w-4 h-4" />
+                    Software & Tools
+                  </h5>
+                  <div className={`p-3 rounded-lg ${isDarkMode ? 'bg-white/[0.02]' : 'bg-gray-50'}`}>
+                    <div className="flex flex-wrap gap-2">
+                      {(selectedMember.software_and_tools || selectedMember.softwareAndTools)
+                        .split(',')
+                        .filter(tool => tool.trim())
+                        .map((tool, idx) => (
+                          <span key={idx} className={`px-2.5 py-1 rounded-lg text-xs font-medium ${isDarkMode ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30' : 'bg-cyan-100 text-cyan-700 border border-cyan-300'}`}>
+                            {tool.trim()}
+                          </span>
+                        ))}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -5378,65 +5913,125 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Add Board Member Modal */}
+      {/* Add Board Member Modal - Search & Assign */}
       {showAddBoardMemberModal && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setShowAddBoardMemberModal(false)}></div>
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => {
+            setShowAddBoardMemberModal(false);
+            setAdminSearchEmail('');
+            setFoundUser(null);
+            setAdminSearchError('');
+            setSelectedAdminRole('admin');
+          }}></div>
           <div className={`relative w-full max-w-md rounded-2xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-300 ${isDarkMode ? 'bg-[#14161A] border-white/10' : 'bg-white border-gray-200'}`}>
             <div className={`p-6 border-b ${isDarkMode ? 'border-white/10' : 'border-gray-200'}`}>
               <h3 className={`text-lg font-semibold flex items-center gap-2 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
                 <UserPlus className="w-5 h-5 text-blue-400" />
-                Add Board Member
+                Assign Admin Role
               </h3>
+              <p className={`text-sm mt-2 ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>
+                Find existing member and assign admin or superadmin role
+              </p>
             </div>
             <form onSubmit={(e) => {
               e.preventDefault();
-              const formData = new FormData(e.currentTarget);
-              handleAddBoardMember({
-                name: formData.get('name') as string,
-                email: formData.get('email') as string,
-                role: formData.get('role') as 'superadmin' | 'admin',
-                status: 'active',
-              });
+              handleAddBoardMember();
             }} className="p-6 space-y-4">
+              {/* Search for User by Email */}
               <div>
-                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Full Name</label>
-                <input 
-                  type="text" 
-                  name="name" 
-                  required 
-                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
-                  placeholder="Enter full name..." 
-                />
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
+                  Email Address
+                </label>
+                <div className="flex gap-2">
+                  <input 
+                    type="email" 
+                    value={adminSearchEmail}
+                    onChange={(e) => {
+                      setAdminSearchEmail(e.target.value);
+                      setFoundUser(null);
+                      setAdminSearchError('');
+                    }}
+                    disabled={adminSearching}
+                    className={`flex-1 px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
+                    placeholder="member@vara.ae" 
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSearchUserByEmail}
+                    disabled={adminSearching || !adminSearchEmail.trim()}
+                    className={`px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10 disabled:opacity-50' : 'bg-gray-100 text-gray-900 hover:bg-gray-200 disabled:opacity-50'}`}
+                  >
+                    {adminSearching ? '🔍' : 'Search'}
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Email Address</label>
-                <input 
-                  type="email" 
-                  name="email" 
-                  required 
-                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500 placeholder:text-white/40' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500 placeholder:text-gray-400'}`} 
-                  placeholder="member@vara.ae" 
-                />
-              </div>
-              <div>
-                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>Assign Role</label>
-                <select 
-                  name="role" 
-                  required 
-                  className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500'}`}
-                >
-                  <option value="" className="text-gray-900 bg-white">Select a role</option>
-                  <option value="superadmin" className="text-gray-900 bg-white">Superadmin (Can Edit & View)</option>
-                  <option value="admin" className="text-gray-900 bg-white">Admin (View Only)</option>
-                </select>
-              </div>
+
+              {/* Error Message */}
+              {adminSearchError && (
+                <div className={`p-3 rounded-lg text-sm ${isDarkMode ? 'bg-red-500/15 border border-red-500/30 text-red-400' : 'bg-red-50 border border-red-200 text-red-700'}`}>
+                  {adminSearchError}
+                </div>
+              )}
+
+              {/* Found User Display */}
+              {foundUser && (
+                <div className={`p-4 rounded-lg border ${isDarkMode ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-emerald-50 border-emerald-200'}`}>
+                  <div className={`text-sm font-medium mb-2 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                    ✓ User Found
+                  </div>
+                  <div className={`text-sm ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    <p className="font-semibold">{foundUser.name}</p>
+                    <p className={`text-xs ${isDarkMode ? 'text-white/60' : 'text-gray-600'}`}>{foundUser.email}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Role Selection */}
+              {foundUser && (
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-white/70' : 'text-gray-700'}`}>
+                    Assign Role
+                  </label>
+                  <select 
+                    value={selectedAdminRole}
+                    onChange={(e) => setSelectedAdminRole(e.target.value as 'admin' | 'superadmin')}
+                    className={`w-full px-4 py-2.5 rounded-lg border outline-none transition-colors ${isDarkMode ? 'bg-white/5 border-white/10 text-white focus:border-blue-500' : 'bg-white border-gray-200 text-gray-900 focus:border-blue-500'}`}
+                  >
+                    <option value="admin">Admin (View Only)</option>
+                    <option value="superadmin">Superadmin (Can Edit & View)</option>
+                  </select>
+                  
+                  {/* Role Description */}
+                  <div className={`mt-2 p-3 rounded-lg text-xs ${isDarkMode ? 'bg-white/5 text-white/70' : 'bg-gray-50 text-gray-600'}`}>
+                    {selectedAdminRole === 'superadmin' 
+                      ? '🔓 Can view and edit all sections' 
+                      : '🔍 Can only view data, no editing permissions'
+                    }
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
               <div className="flex gap-3 pt-4">
-                <button type="button" onClick={() => setShowAddBoardMemberModal(false)} className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}>
+                <button 
+                  type="button" 
+                  onClick={() => {
+                    setShowAddBoardMemberModal(false);
+                    setAdminSearchEmail('');
+                    setFoundUser(null);
+                    setAdminSearchError('');
+                    setSelectedAdminRole('admin');
+                  }} 
+                  className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-gray-100 text-gray-900 hover:bg-gray-200'}`}
+                >
                   Cancel
                 </button>
-                <button type="submit" className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
-                  Add Member
+                <button 
+                  type="submit" 
+                  disabled={!foundUser || assigningAdminRole}
+                  className={`flex-1 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${foundUser && !assigningAdminRole ? (isDarkMode ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-blue-600 text-white hover:bg-blue-700') : (isDarkMode ? 'bg-white/10 text-white/50 cursor-not-allowed' : 'bg-gray-100 text-gray-400 cursor-not-allowed')}`}
+                >
+                  {assigningAdminRole ? '⏳ Assigning...' : 'Assign Role'}
                 </button>
               </div>
             </form>
@@ -5761,6 +6356,23 @@ export default function AdminDashboard() {
                   name="role"
                   required
                   placeholder="e.g., Software Development"
+                  className={`w-full px-4 py-2 border rounded-lg ${
+                    isDarkMode
+                      ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
+                  }`}
+                />
+              </div>
+
+              {/* Company Name */}
+              <div>
+                <label className={`block text-sm font-medium mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                  Company Name
+                </label>
+                <input
+                  type="text"
+                  name="companyName"
+                  placeholder="e.g., Tech Company Ltd"
                   className={`w-full px-4 py-2 border rounded-lg ${
                     isDarkMode
                       ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
@@ -6546,168 +7158,6 @@ export default function AdminDashboard() {
               >
                 Close
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Admin ID Card Modal */}
-      {showIdCard && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" onClick={() => setShowIdCard(false)}></div>
-          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <button 
-              onClick={() => setShowIdCard(false)}
-              className="sticky top-0 left-full mb-2 text-white hover:text-gray-300 transition-colors z-10"
-            >
-              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            
-            {/* ID Card Design */}
-            <div className="relative bg-[#0047BB] rounded-2xl overflow-hidden shadow-2xl aspect-[3/4] min-h-[600px]">
-              {/* Header */}
-              <div className="absolute top-0 left-0 right-0 p-8">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light mb-1">THE CREATIVE</p>
-                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light mb-1">MALAYALI</p>
-                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light mb-1">DESIGNERS</p>
-                    <p className="text-[#4A9FFF] text-sm uppercase tracking-[0.2em] font-light">OF UAE</p>
-                  </div>
-                  <div className="w-20 h-20 rounded-full border-2 border-[#4A9FFF] flex items-center justify-center">
-                    <div className="text-center">
-                      <p className="text-[#4A9FFF] text-xs font-bold">VARA</p>
-                      <p className="text-[#4A9FFF] text-[8px]">നാര</p>
-                    </div>
-                  </div>
-                </div>
-                {/* Membership ID */}
-                <div className="mt-6 bg-[#FFD700] bg-opacity-20 rounded-lg p-2 inline-block">
-                  <p className="text-[#FFD700] text-xs uppercase tracking-wider font-bold">ID: {membership.id || adminProfile.memberId || 'N/A'}</p>
-                </div>
-              </div>
-
-              {/* Main Content */}
-              <div className="absolute top-40 left-0 right-0 px-8">
-                {/* Heading and Text Layout */}
-                <div className="flex items-start justify-between gap-4 mb-8">
-                  <div className="flex-1">
-                    <h1 className="text-6xl font-black mb-2">
-                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>Be</span>
-                    </h1>
-                    <h1 className="text-6xl font-black mb-2">
-                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>a </span>
-                      <span className="text-[#FFD700]" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>varafied</span>
-                      <span className="inline-block w-10 h-10 bg-[#FFD700] rounded-lg ml-2 align-middle"></span>
-                    </h1>
-                    <h1 className="text-6xl font-black">
-                      <span className="text-white" style={{ fontFamily: 'Arial, sans-serif', letterSpacing: '-0.02em' }}>member</span>
-                    </h1>
-                  </div>
-                  
-                  <div className="flex items-start pt-4">
-                    <p className="text-white text-sm max-w-xs text-right">
-                      Official inauguration of verified<br />
-                      Membership Registration
-                    </p>
-                  </div>
-                </div>
-
-                {/* Member Photo Section */}
-                <div className="flex items-end gap-6 mb-8">
-                  <div className="relative">
-                    {/* Yellow decorative shape behind photo */}
-                    <div className="absolute -left-4 top-4 w-32 h-32 bg-[#FFD700] rounded-[40px] transform rotate-12"></div>
-                    <div className="relative w-32 h-32 rounded-[40px] overflow-hidden bg-white z-10">
-                      <div className="w-full h-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center">
-                        <Shield className="w-16 h-16 text-white" />
-                      </div>
-                    </div>
-                    <div className="mt-3">
-                      <p className="text-white text-lg font-bold">{adminProfile.name.toUpperCase()}</p>
-                      <p className="text-[#4A9FFF] text-xs uppercase tracking-wider">{membership.type || membership.category || adminProfile.role.toUpperCase()}</p>
-                    </div>
-                  </div>
-
-                  {/* Date Info - From Database */}
-                  <div className="flex-1 grid grid-cols-2 gap-4">
-                    <div className="border-2 border-[#4A9FFF] rounded-xl p-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="w-8 h-8 rounded-full border-2 border-[#4A9FFF]"></div>
-                        <div className="w-8 h-8 border-2 border-[#4A9FFF] rounded-lg"></div>
-                      </div>
-                      <p className="text-white text-xs uppercase mb-1">STARTS</p>
-                      <p className="text-white text-xs uppercase mb-1">ON</p>
-                      <p className="text-white text-xs uppercase mb-2">
-                        {membership.joinedDate 
-                          ? new Date(membership.joinedDate).toLocaleString('en-US', { month: 'long' })
-                          : 'N/A'}
-                      </p>
-                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">
-                        {membership.joinedDate 
-                          ? new Date(membership.joinedDate).getDate()
-                          : '--'}
-                      </p>
-                      <p className="text-white text-xs uppercase mt-1">
-                        {membership.joinedDate 
-                          ? new Date(membership.joinedDate).getFullYear()
-                          : 'N/A'}
-                      </p>
-                    </div>
-
-                    <div className="border-2 border-[#4A9FFF] rounded-xl p-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="w-8 h-8 border-2 border-[#4A9FFF] rounded-full"></div>
-                        <div className="w-8 h-8 border-2 border-[#4A9FFF]" style={{ borderRadius: '40% 60% 70% 30% / 40% 50% 60% 50%' }}></div>
-                      </div>
-                      <p className="text-white text-xs uppercase mb-1">ENDS</p>
-                      <p className="text-white text-xs uppercase mb-1">ON</p>
-                      <p className="text-white text-xs uppercase mb-2">
-                        {membership.expiryDate 
-                          ? new Date(membership.expiryDate).toLocaleString('en-US', { month: 'long' })
-                          : 'N/A'}
-                      </p>
-                      <p className="text-[#4A9FFF] text-5xl font-bold leading-none">
-                        {membership.expiryDate 
-                          ? new Date(membership.expiryDate).getDate()
-                          : '--'}
-                      </p>
-                      <p className="text-white text-xs uppercase mt-1">
-                        {membership.expiryDate 
-                          ? new Date(membership.expiryDate).getFullYear()
-                          : 'N/A'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="absolute bottom-8 left-8 right-8">
-                <p className="text-white text-sm mb-1">For more info</p>
-                <div className="flex items-center justify-between">
-                  <p className="text-white font-bold text-lg">www.varauae.com</p>
-                  <div className="flex gap-2 text-[#4A9FFF] text-xs">
-                    <span>f</span>
-                    <span>@</span>
-                    <span>e:</span>
-                    <span>d</span>
-                    <span>in</span>
-                    <span>@varauae</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Decorative dots pattern */}
-              <div className="absolute left-8 top-1/2 transform -translate-y-1/2">
-                <div className="grid grid-cols-3 gap-2">
-                  {[...Array(15)].map((_, i) => (
-                    <div key={i} className={`w-3 h-3 rounded-full ${i < 12 ? 'bg-[#4A9FFF]' : 'bg-[#FFD700]'}`}></div>
-                  ))}
-                </div>
-              </div>
             </div>
           </div>
         </div>

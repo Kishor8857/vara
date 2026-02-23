@@ -35,6 +35,10 @@ interface FormData {
   skillsets: string[];
   otherSkill: string;
   portfolioLink: string;
+  linkedinLink: string;
+  behanceLink: string;
+  instagramLink: string;
+  softwareAndTools: string;
   
   // Step 4
   interestedInVolunteering: string;
@@ -89,6 +93,10 @@ export default function Register() {
     skillsets: [],
     otherSkill: '',
     portfolioLink: '',
+    linkedinLink: '',
+    behanceLink: '',
+    instagramLink: '',
+    softwareAndTools: '',
     
     // Step 4
     interestedInVolunteering: '',
@@ -434,7 +442,7 @@ export default function Register() {
     return (
       <div className="min-h-screen flex flex-col lg:flex-row">
         {/* Left Side - Dark Background */}
-        <div className="hidden md:flex md:w-full lg:w-1/2 bg-gradient-to-br from-gray-900 via-gray-800 to-black relative overflow-hidden md:min-h-[300px] lg:min-h-screen">
+        <div className="hidden md:flex md:w-full lg:w-1/2 relative overflow-hidden md:min-h-[300px] lg:min-h-screen" style={{ backgroundColor: '#DCDC00' }}>
           {/* Background Image */}
           <div className="absolute inset-0">
             <img 
@@ -461,7 +469,7 @@ export default function Register() {
         </div>
 
         {/* Right Side - Success Message */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center bg-gray-50 px-4 sm:px-6 md:px-8 py-8 sm:py-12 min-h-screen lg:min-h-0">
+        <div className="w-full lg:w-1/2 flex items-center justify-center px-4 sm:px-6 md:px-8 py-8 sm:py-12 min-h-screen lg:min-h-0" style={{ backgroundColor: '#DCDC00' }}>
           <div className="w-full max-w-sm sm:max-w-md md:max-w-lg flex flex-col items-center">
             {/* Logo */}
             <div className="logo-container flex flex-col items-center mb-3 sm:mb-4 md:mb-6">
@@ -503,7 +511,7 @@ export default function Register() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Left Side - Background Image */}
-      <div className="hidden md:flex md:w-full lg:w-1/2 bg-gradient-to-br from-gray-900 via-gray-800 to-black relative overflow-hidden md:min-h-[300px] lg:min-h-screen">
+      <div className="hidden md:flex md:w-full lg:w-1/2 relative overflow-hidden md:min-h-[300px] lg:min-h-screen" style={{ backgroundColor: '#DCDC00' }}>
         {/* Background Image */}
         <div className="absolute inset-0">
           <img 
@@ -518,11 +526,11 @@ export default function Register() {
       </div>
 
       {/* Right Side - Register Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center bg-gray-50 px-4 sm:px-6 md:px-8 py-6 sm:py-8 md:py-12 overflow-y-auto min-h-screen lg:min-h-0">
+      <div className="w-full lg:w-1/2 flex items-center justify-center px-4 sm:px-6 md:px-8 py-6 sm:py-8 md:py-12 overflow-y-auto min-h-screen lg:min-h-0" style={{ backgroundColor: '#DCDC00' }}>
         <div className="w-full max-w-sm sm:max-w-md md:max-w-lg lg:max-w-2xl my-3 sm:my-6">
           {/* Logo */}
           <div className="flex flex-col items-center mb-3 sm:mb-4 md:mb-6">
-            <img src="/Images/image logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
+            <img src="/Images/vara-logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
             <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold tracking-tight text-gray-900">VARA</h2>
             <p className="mt-1 text-xs sm:text-sm text-gray-500">Create your account</p>
           </div>
@@ -628,29 +636,7 @@ export default function Register() {
                     </select>
                   </div>
 
-                  {/* Profile Photo Upload */}
-                  <div>
-                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
-                      Profile Photo Upload <span className="text-xs text-gray-500">(ID Badge used)</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileChange}
-                        className="hidden"
-                        id="profile-photo"
-                      />
-                      <label
-                        htmlFor="profile-photo"
-                        className="flex items-center justify-center h-11 sm:h-12 w-full rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 px-4 text-sm text-gray-600 cursor-pointer hover:border-black hover:bg-gray-100 transition-all"
-                      >
-                        <Upload className="mr-2 h-5 w-5" />
-                        {formData.profilePhoto ? formData.profilePhoto.name : 'Upload Profile Photo'}
-                      </label>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-1">Max file size: 5MB</p>
-                  </div>
+                  
 
                   {/* VARA WhatsApp Group */}
                   <div>
@@ -879,6 +865,66 @@ export default function Register() {
                       required
                     />
                     <p className="text-xs text-gray-500 mt-1">Required: Behance, Google Drive, Website, etc. Must start with http:// or https://</p>
+                  </div>
+
+                  {/* LinkedIn Link */}
+                  <div>
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
+                      LinkedIn Profile
+                    </label>
+                    <input
+                      type="url"
+                      name="linkedinLink"
+                      value={formData.linkedinLink}
+                      onChange={handleInputChange}
+                      placeholder="https://linkedin.com/in/yourprofile"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                    />
+                  </div>
+
+                  {/* Behance Link */}
+                  <div>
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
+                      Behance Profile
+                    </label>
+                    <input
+                      type="url"
+                      name="behanceLink"
+                      value={formData.behanceLink}
+                      onChange={handleInputChange}
+                      placeholder="https://behance.net/yourprofile"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                    />
+                  </div>
+
+                  {/* Instagram Link */}
+                  <div>
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
+                      Instagram Handle
+                    </label>
+                    <input
+                      type="text"
+                      name="instagramLink"
+                      value={formData.instagramLink}
+                      onChange={handleInputChange}
+                      placeholder="@yourinstagram or https://instagram.com/yourprofile"
+                      className="h-11 sm:h-12 w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10"
+                    />
+                  </div>
+
+                  {/* Software & Tools */}
+                  <div>
+                    <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1.5 sm:mb-2">
+                      Software & Tools You Know
+                    </label>
+                    <textarea
+                      name="softwareAndTools"
+                      value={formData.softwareAndTools}
+                      onChange={handleInputChange}
+                      placeholder="e.g., Figma, Adobe XD, Photoshop, After Effects, VS Code, Sketch, etc. (separate by commas)"
+                      className="w-full rounded-lg border border-gray-300 bg-white px-3 sm:px-4 py-2 sm:py-3 text-sm text-black placeholder:text-gray-400 outline-none transition-all duration-200 focus:border-black focus:ring-2 focus:ring-black/10 resize-none"
+                      rows={3}
+                    />
                   </div>
                 </div>
               )}

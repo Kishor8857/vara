@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 interface JwtPayload {
   userId: string;
   email: string;
+  userRole?: string;
 }
 
 declare global {

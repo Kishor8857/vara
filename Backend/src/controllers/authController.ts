@@ -6,6 +6,7 @@ import { supabaseAdmin } from '../config/supabase';
 import { generateToken } from '../utils/jwt';
 import { uploadToSupabase } from '../utils/fileUpload';
 import { LoginRequest, AuthResponse } from '../types';
+import { sendRegistrationConfirmationEmail, sendApprovalEmail, sendRejectionEmail } from '../services/emailService';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -34,6 +35,10 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       skillsets,
       otherSkill,
       portfolioLink,
+      linkedinLink,
+      behanceLink,
+      instagramLink,
+      softwareAndTools,
       // Step 4
       interestedInVolunteering,
       volunteeringAreas,
@@ -65,6 +70,11 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     console.log('  totalIndustryExperience:', totalIndustryExperience);
     console.log('  primaryAreaOfWork:', primaryAreaOfWork);
     console.log('  skillsets:', skillsets);
+    console.log('  portfolioLink:', portfolioLink);
+    console.log('  linkedinLink:', linkedinLink);
+    console.log('  behanceLink:', behanceLink);
+    console.log('  instagramLink:', instagramLink);
+    console.log('  softwareAndTools:', softwareAndTools);
     console.log('  contactNumber:', contactNumber);
     console.log('  whatsappNumber:', whatsappNumber);
     console.log('  email:', email);
@@ -250,6 +260,10 @@ export const register = async (req: Request, res: Response): Promise<void> => {
           skillsets: parsedSkillsets,
           other_skill: otherSkill,
           portfolio_link: portfolioLink,
+          linkedin_link: linkedinLink,
+          behance_link: behanceLink,
+          instagram_link: instagramLink,
+          software_and_tools: softwareAndTools,
           interested_in_volunteering: interestedInVolunteering === 'Yes' || interestedInVolunteering === true,
           volunteering_areas: parsedVolunteeringAreas,
           country: country || 'UAE',
@@ -285,6 +299,10 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       skillsets: parsedSkillsets,
       other_skill: otherSkill,
       portfolio_link: portfolioLink,
+      linkedin_link: linkedinLink,
+      behance_link: behanceLink,
+      instagram_link: instagramLink,
+      software_and_tools: softwareAndTools,
       interested_in_volunteering: interestedInVolunteering === 'Yes' || interestedInVolunteering === true,
       volunteering_areas: parsedVolunteeringAreas,
       country: country || 'UAE',
@@ -338,7 +356,21 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     const token = generateToken({
       userId: newUser.id,
       email: newUser.email,
+      userRole: newUser.role,
     });
+
+    // 📧 Send registration confirmation email
+    try {
+      console.log('\n📧 Sending registration confirmation email to:', email);
+      await sendRegistrationConfirmationEmail({
+        memberEmail: email,
+        memberName: fullName
+      });
+      console.log('✅ Registration confirmation email sent successfully');
+    } catch (emailError: any) {
+      console.error('⚠️ Email sending failed:', emailError.message);
+      // Continue with registration even if email fails
+    }
 
     const response: AuthResponse = {
       success: true,
@@ -444,15 +476,16 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     const token = generateToken({
       userId: user.id,
       email: user.email,
+      userRole: user.role,
     });
 
     // Remove password from response
     const { password_hash: _, ...userWithoutPassword } = user;
 
     // Determine redirect URL based on role
-    let redirectUrl = '/user-dashboard';
+    let redirectUrl = '/user-member/profile';
     if (user.role === 'admin' || user.role === 'superadmin') {
-      redirectUrl = '/admin-dashboard';
+      redirectUrl = '/user-admin/profile';
       console.log(`✅ Admin/SuperAdmin login: ${email} → ${redirectUrl}`);
     } else {
       console.log(`✅ User login: ${email} → ${redirectUrl}`);
@@ -931,6 +964,19 @@ export const approveUser = async (req: Request, res: Response): Promise<void> =>
 
     console.log(`✅ User approved: ${approvedUser.email} (ID: ${approvedUser.id})`);
 
+    // 📧 Send approval confirmation email
+    try {
+      console.log('\n📧 Sending approval confirmation email to:', approvedUser.email);
+      await sendApprovalEmail({
+        memberEmail: approvedUser.email,
+        memberName: membershipApp?.full_name || approvedUser.name || 'Member'
+      });
+      console.log('✅ Approval email sent successfully');
+    } catch (emailError: any) {
+      console.error('⚠️ Approval email sending failed:', emailError.message);
+      // Continue with approval even if email fails
+    }
+
     res.status(200).json({
       success: true,
       message: `✅ User ${approvedUser.email} has been approved and can now login`,
@@ -966,12 +1012,28 @@ export const rejectUser = async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
-    // Get user email before deleting
+    // Get user email and name before deleting
     const { data: userToDelete } = await supabaseAdmin
       .from('users')
-      .select('email, id')
+      .select('email, id, full_name')
       .eq('id', userToRejectId)
       .single();
+
+    // Send rejection email (non-blocking)
+    if (userToDelete?.email) {
+      try {
+        console.log('📧 Sending rejection email to:', userToDelete.email);
+        await sendRejectionEmail({
+          memberEmail: userToDelete.email,
+          memberName: userToDelete.full_name || 'Member',
+          rejectionReason: req.body.rejectionReason // Optional reason from request
+        });
+        console.log('✅ Rejection email sent successfully');
+      } catch (emailError: any) {
+        console.error('⚠️ Failed to send rejection email:', emailError.message);
+        // Continue with rejection even if email fails
+      }
+    }
 
     // Delete from custom users table
     const { error: deleteError } = await supabaseAdmin
@@ -1211,11 +1273,11 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
     // Hash new password
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    // Update user password
+    // Update user password in the correct column (password_hash)
     const { error: updateError } = await supabaseAdmin
       .from('users')
       .update({ 
-        password: hashedPassword,
+        password_hash: hashedPassword,
         updated_at: new Date().toISOString(),
       })
       .eq('id', resetToken.user_id);
@@ -1290,11 +1352,11 @@ export const resetPasswordDirect = async (req: Request, res: Response): Promise<
     // Hash new password
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    // Update user password
+    // Update user password in the correct column (password_hash)
     const { error: updateError } = await supabaseAdmin
       .from('users')
       .update({ 
-        password: hashedPassword,
+        password_hash: hashedPassword,
         updated_at: new Date().toISOString(),
       })
       .eq('id', user.id);

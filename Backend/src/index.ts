@@ -11,6 +11,7 @@ import eventsRoutes from './routes/eventsRoutes';
 import jobsRoutes from './routes/jobsRoutes';
 import adminRoutes from './routes/adminRoutes';
 import publicRoutes from './routes/publicRoutes';
+import idCardRoutes from './routes/idCardRoutes';
 
 dotenv.config();
 
@@ -42,6 +43,7 @@ app.use('/api/events', eventsRoutes);
 app.use('/api/jobs', jobsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/public', publicRoutes);
+app.use('/api/id-card', idCardRoutes);
 
 // Health check
 app.get('/health', (req: Request, res: Response) => {
@@ -67,6 +69,7 @@ app.get('/api', (req: Request, res: Response) => {
       jobs: '/api/jobs',
       admin: '/api/admin',
       public: '/api/public',
+      idCard: '/api/id-card',
     },
   });
 });

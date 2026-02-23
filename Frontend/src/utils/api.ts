@@ -143,11 +143,18 @@ export const adminAPI = {
   getStats: () => api.get('/admin/stats'),
   getProfile: () => api.get('/admin/profile'),
   
-  // Board Members
+  // Board Members & Admin Role Management
   getBoardMembers: () => api.get('/admin/board-members'),
   createBoardMember: (data: Record<string, unknown>) => api.post('/admin/board-members', data),
   updateBoardMember: (id: string, data: Record<string, unknown>) => api.put(`/admin/board-members/${id}`, data),
   deleteBoardMember: (id: string) => api.delete(`/admin/board-members/${id}`),
+  
+  // Search and Assign Admin Roles
+  searchUsersByEmail: (email: string) => api.get('/admin/search-users', { params: { email } }),
+  assignAdminRole: (userId: string, role: 'admin' | 'superadmin') => 
+    api.post('/admin/assign-role', { userId, role }),
+  updateAdminRole: (userId: string, role: 'admin' | 'superadmin') => 
+    api.put(`/admin/users/${userId}/role`, { role }),
   
   // Income Records
   getIncomeRecords: (params?: { status?: string; source?: string; startDate?: string; endDate?: string; limit?: number; offset?: number }) => 
@@ -190,6 +197,7 @@ export const adminAPI = {
   // Activity & Notifications
   getActivityLogs: (params?: { limit?: number }) => api.get('/admin/activity-logs', { params }),
   getNotifications: () => api.get('/admin/notifications'),
+  getRoleBasedNotifications: () => api.get('/admin/notifications/dashboard'),
   markNotificationRead: (id: string) => api.patch(`/admin/notifications/${id}/read`),
   markAllNotificationsRead: () => api.post('/admin/notifications/read-all'),
 };

@@ -27,7 +27,7 @@ const AdminRoute = ({ children }: { children: React.ReactNode }) => {
   }
   
   if (!isAdmin) {
-    return <Navigate to="/user-dashboard" replace />;
+    return <Navigate to="/user-member" replace />;
   }
   
   return <>{children}</>;
@@ -43,7 +43,7 @@ const UserRoute = ({ children }: { children: React.ReactNode }) => {
   }
   
   if (isAdmin) {
-    return <Navigate to="/admin-dashboard" replace />;
+    return <Navigate to="/user-admin" replace />;
   }
   
   return <>{children}</>;
@@ -53,26 +53,36 @@ function App() {
   const { token, user } = useAuthStore();
   
   // Determine which dashboard to show based on role
-  const getDashboardComponent = () => {
+  const getDashboardRedirect = () => {
     if (!token) return <Navigate to="/login" />;
     
     // Check if user is admin or superadmin
     const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
-    return isAdmin ? <AdminDashboard /> : <UserDashboard />;
+    return <Navigate to={isAdmin ? "/user-admin" : "/user-member"} />;
   };
 
   return (
     <BrowserRouter>
       <Toaster position="top-right" theme="dark" richColors />
       <Routes>
-        <Route path="/login" element={token ? <Navigate to="/dashboard" /> : <Login />} />
-        <Route path="/register" element={token ? <Navigate to="/dashboard" /> : <Register />} />
-        <Route path="/create-password" element={token ? <Navigate to="/dashboard" /> : <CreatePassword />} />
-        <Route path="/forgot-password" element={token ? <Navigate to="/dashboard" /> : <ForgotPassword />} />
-        <Route path="/dashboard" element={getDashboardComponent()} />
-        <Route path="/user-dashboard" element={<UserRoute><UserDashboard /></UserRoute>} />
-        <Route path="/admin-dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
-        <Route path="/" element={<Navigate to={token ? "/dashboard" : "/login"} />} />
+        <Route path="/login" element={token ? getDashboardRedirect() : <Login />} />
+        <Route path="/register" element={token ? getDashboardRedirect() : <Register />} />
+        <Route path="/create-password" element={token ? getDashboardRedirect() : <CreatePassword />} />
+        <Route path="/forgot-password" element={token ? getDashboardRedirect() : <ForgotPassword />} />
+        
+        {/* Admin module routes */}
+        <Route path="/user-admin/*" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+        
+        {/* Member module routes */}
+        <Route path="/user-member/*" element={<UserRoute><UserDashboard /></UserRoute>} />
+        
+        {/* Legacy routes - redirect to new structure */}
+        <Route path="/dashboard" element={getDashboardRedirect()} />
+        <Route path="/user-dashboard" element={<Navigate to="/user-member" replace />} />
+        <Route path="/admin-dashboard" element={<Navigate to="/user-admin" replace />} />
+        
+        {/* Default route */}
+        <Route path="/" element={<Navigate to={token ? (user?.role === 'admin' || user?.role === 'superadmin' ? "/user-admin" : "/user-member") : "/login"} />} />
       </Routes>
     </BrowserRouter>
   );

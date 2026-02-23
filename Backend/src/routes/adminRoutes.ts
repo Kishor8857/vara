@@ -4,6 +4,8 @@ import * as adminService from '../services/adminService';
 import * as eventsService from '../services/eventsService';
 import * as jobsService from '../services/jobsService';
 import { supabaseAdmin } from '../config/supabase';
+import { upload } from '../middleware/upload';
+import { uploadToSupabase } from '../utils/fileUpload';
 
 const router = Router();
 
@@ -104,6 +106,143 @@ router.delete('/board-members/:id', authenticateToken, async (req: Request, res:
   }
 });
 
+// ============ Admin Role Assignment ============
+
+// Search users by email
+router.get('/search-users', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const { email } = req.query;
+    
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ success: false, message: 'Email parameter is required' });
+    }
+
+    console.log(`\n🔍 Searching for user with email: ${email}`);
+
+    // Search in users table
+    const { data: users, error } = await supabaseAdmin
+      .from('users')
+      .select('id, email, name, role')
+      .ilike('email', `%${email}%`)
+      .limit(1);
+
+    if (error) {
+      console.error('❌ Error searching users:', error);
+      return res.status(500).json({ success: false, message: 'Error searching for user' });
+    }
+
+    if (!users || users.length === 0) {
+      console.log(`⚠️  No user found with email: ${email}`);
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const user = users[0];
+    console.log(`✅ User found:`, { id: user.id, name: user.name, email: user.email });
+
+    res.json({ 
+      success: true, 
+      data: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        currentRole: user.role
+      }
+    });
+  } catch (error: any) {
+    console.error('❌ Search users error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Assign admin role to user
+router.post('/assign-role', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const { userId, role } = req.body;
+
+    if (!userId || !role) {
+      return res.status(400).json({ success: false, message: 'userId and role are required' });
+    }
+
+    if (!['admin', 'superadmin'].includes(role)) {
+      return res.status(400).json({ success: false, message: 'Invalid role. Must be admin or superadmin' });
+    }
+
+    console.log(`\n👤 Assigning ${role} role to user: ${userId}`);
+
+    // Update user role in database
+    const { data: updatedUser, error } = await supabaseAdmin
+      .from('users')
+      .update({ role })
+      .eq('id', userId)
+      .select();
+
+    if (error) {
+      console.error('❌ Error updating user role:', error);
+      return res.status(500).json({ success: false, message: 'Error updating user role' });
+    }
+
+    if (!updatedUser || updatedUser.length === 0) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    console.log(`✅ User role updated successfully to: ${role}`);
+
+    res.json({ 
+      success: true, 
+      message: `User assigned as ${role}`,
+      data: {
+        id: updatedUser[0].id,
+        name: updatedUser[0].name,
+        email: updatedUser[0].email,
+        role: updatedUser[0].role
+      }
+    });
+  } catch (error: any) {
+    console.error('❌ Assign role error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Update user role (alternative endpoint)
+router.put('/users/:userId/role', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+    const { role } = req.body;
+
+    if (!role || !['admin', 'superadmin'].includes(role)) {
+      return res.status(400).json({ success: false, message: 'Invalid role. Must be admin or superadmin' });
+    }
+
+    console.log(`\n👤 Updating role for user: ${userId} to ${role}`);
+
+    const { data: updatedUser, error } = await supabaseAdmin
+      .from('users')
+      .update({ role })
+      .eq('id', userId)
+      .select();
+
+    if (error) {
+      console.error('❌ Error updating user role:', error);
+      return res.status(500).json({ success: false, message: 'Error updating user role' });
+    }
+
+    if (!updatedUser || updatedUser.length === 0) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    console.log(`✅ User role updated to: ${role}`);
+
+    res.json({ 
+      success: true, 
+      message: 'User role updated',
+      data: updatedUser[0]
+    });
+  } catch (error: any) {
+    console.error('❌ Update role error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // ============ Activity Logs ============
 
 // Get activity logs
@@ -112,48 +251,6 @@ router.get('/activity-logs', authenticateToken, async (req: Request, res: Respon
     const { limit = 50, offset = 0 } = req.query;
     const logs = await adminService.getActivityLogs(Number(limit), Number(offset));
     res.json({ success: true, data: logs });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-// ============ Notifications ============
-
-// Get user notifications
-router.get('/notifications', authenticateToken, async (req: Request, res: Response) => {
-  try {
-    const userId = req.user?.userId;
-    if (!userId) {
-      return res.status(401).json({ success: false, message: 'User not authenticated' });
-    }
-    const { unreadOnly } = req.query;
-    const notifications = await adminService.getUserNotifications(userId, unreadOnly === 'true');
-    res.json({ success: true, data: notifications });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-// Mark notification as read
-router.patch('/notifications/:id/read', authenticateToken, async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    await adminService.markNotificationRead(id);
-    res.json({ success: true, message: 'Notification marked as read' });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-// Mark all notifications as read
-router.post('/notifications/read-all', authenticateToken, async (req: Request, res: Response) => {
-  try {
-    const userId = req.user?.userId;
-    if (!userId) {
-      return res.status(401).json({ success: false, message: 'User not authenticated' });
-    }
-    await adminService.markAllNotificationsRead(userId);
-    res.json({ success: true, message: 'All notifications marked as read' });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -554,7 +651,7 @@ router.post('/events', authenticateToken, async (req: Request, res: Response) =>
       time,
       location,
       registration_link,
-      status: status || 'draft',
+      status: status || 'published',
       category,
       max_participants,
       banner_image,
@@ -630,12 +727,49 @@ router.delete('/events/:id', authenticateToken, async (req: Request, res: Respon
   }
 });
 
+// POST: Upload event banner image
+router.post('/events/:id/banner', authenticateToken, upload.single('eventBanner'), async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const file = req.file;
+
+    if (!file) {
+      return res.status(400).json({ success: false, message: 'No file uploaded' });
+    }
+
+    // Validate file type
+    if (!file.mimetype.startsWith('image/')) {
+      return res.status(400).json({ success: false, message: 'Only image files are allowed' });
+    }
+
+    console.log(`📸 Uploading banner for event ${id}:`, file.originalname);
+
+    // Upload to Supabase storage
+    const bannerUrl = await uploadToSupabase(file, 'event', 'banners');
+
+    // Update event with banner URL
+    const event = await eventsService.updateEvent(id, { banner_image: bannerUrl });
+
+    console.log('✅ Event banner uploaded:', bannerUrl);
+    res.json({ 
+      success: true, 
+      data: { 
+        banner_image: bannerUrl, 
+        event 
+      } 
+    });
+  } catch (error: any) {
+    console.error('❌ Error uploading event banner:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // ============ Job Management Routes (Admin Only) ============
 
 // POST: Create job
 router.post('/jobs', authenticateToken, async (req: Request, res: Response) => {
   try {
-    const { job_title, description, role, application_link, apply_by_date, location, employment_type, experience_level, salary, status } = req.body;
+    const { job_title, description, role, company_name, application_link, apply_by_date, location, employment_type, experience_level, salary, status } = req.body;
 
     // Validate required fields
     if (!job_title || !description || !role || !application_link || !apply_by_date || !location || !employment_type || !experience_level) {
@@ -687,7 +821,7 @@ router.post('/jobs', authenticateToken, async (req: Request, res: Response) => {
       employment_type,
       experience_level,
       salary,
-      status: status || 'draft',
+      status: status || 'published',
     }, userId);
 
     res.status(201).json({ success: true, data: job });
@@ -857,6 +991,28 @@ router.post('/cleanup/jobs', authenticateToken, async (req: Request, res: Respon
       data: result 
     });
   } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ============ Role-Based Notifications ============
+
+// Get notifications based on user role
+router.get('/notifications/dashboard', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const userRole = req.user?.userRole || 'user';
+    console.log('🚀 Fetching notifications for role:', userRole);
+    const notifications = await adminService.getRoleBasedNotifications(userRole);
+    
+    console.log('✅ API RESPONSE about to send:');
+    console.log('   Events:', notifications.upcomingEvents?.length || 0);
+    console.log('   Jobs:', notifications.jobs?.length || 0);
+    console.log('   Announcements:', notifications.announcements?.length || 0);
+    console.log('📤 Full response:', JSON.stringify(notifications, null, 2));
+    
+    res.json({ success: true, data: notifications });
+  } catch (error: any) {
+    console.error('❌ Error fetching notifications:', error);
     res.status(500).json({ success: false, message: error.message });
   }
 });

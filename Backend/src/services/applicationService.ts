@@ -31,6 +31,10 @@ export interface MembershipApplication {
   skillsets?: string[];
   other_skill?: string;
   portfolio_link?: string;
+  linkedin_link?: string;
+  behance_link?: string;
+  instagram_link?: string;
+  software_and_tools?: string;
   vara_whatsapp_group?: boolean;
   interested_in_volunteering?: boolean;
   volunteering_areas?: string[];
@@ -70,6 +74,22 @@ export const getPendingApplications = async (userId?: string) => {
 
   const { data, error } = await query;
   if (error) throw error;
+
+  // Deduplicate by email - keep only the most recent application per email
+  if (data && data.length > 0) {
+    const uniqueAppsMap = new Map<string, any>();
+    data.forEach((app: any) => {
+      const email = (app.email || '').toLowerCase();
+      // Keep the first (most recent) entry for each email
+      if (!uniqueAppsMap.has(email)) {
+        uniqueAppsMap.set(email, app);
+      }
+    });
+    const deduplicatedData = Array.from(uniqueAppsMap.values());
+    console.log(`✅ Backend deduplication: ${data.length} total → ${deduplicatedData.length} unique applications`);
+    return deduplicatedData;
+  }
+
   return data;
 };
 
@@ -103,6 +123,24 @@ export const getAllApplications = async (status?: string, userId?: string) => {
 
   const { data, error } = await query;
   if (error) throw error;
+
+  // Deduplicate by email - keep only the most recent application per email
+  if (data && data.length > 0) {
+    const uniqueAppsMap = new Map<string, any>();
+    data.forEach((app: any) => {
+      const email = (app.email || '').toLowerCase();
+      // Keep the first (most recent) entry for each email
+      if (!uniqueAppsMap.has(email)) {
+        uniqueAppsMap.set(email, app);
+      }
+    });
+    const deduplicatedData = Array.from(uniqueAppsMap.values());
+    if (deduplicatedData.length < data.length) {
+      console.log(`✅ Backend deduplication (getAllApplications): ${data.length} total → ${deduplicatedData.length} unique`);
+    }
+    return deduplicatedData;
+  }
+
   return data;
 };
 
@@ -192,6 +230,7 @@ export const approveApplication = async (applicationId: string, reviewerId: stri
     .from('member_profiles')
     .insert([{
       member_id: memberId,
+      user_id: application.user_id,
       full_name: application.full_name,
       gender: application.gender,
       age_category: application.age_category,
@@ -215,6 +254,10 @@ export const approveApplication = async (applicationId: string, reviewerId: stri
       skillsets: application.skillsets,
       other_skill: application.other_skill,
       portfolio_link: application.portfolio_link,
+      linkedin_link: application.linkedin_link,
+      behance_link: application.behance_link,
+      instagram_link: application.instagram_link,
+      software_and_tools: application.software_and_tools,
       vara_whatsapp_group: application.vara_whatsapp_group,
       interested_in_volunteering: application.interested_in_volunteering,
       volunteering_areas: application.volunteering_areas,

@@ -2,6 +2,8 @@ import { Router, Request, Response } from 'express';
 import { authenticateToken } from '../middleware/auth';
 import * as memberService from '../services/memberService';
 import { supabaseAdmin } from '../config/supabase';
+import { upload } from '../middleware/upload';
+import { uploadToSupabase } from '../utils/fileUpload';
 
 const router = Router();
 
@@ -57,6 +59,51 @@ router.get('/me/profile', authenticateToken, async (req: Request, res: Response)
     }
     res.json({ success: true, data: member });
   } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Upload profile photo for current user
+router.post('/me/profile-photo', authenticateToken, upload.single('profilePhoto'), async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'User not authenticated' });
+    }
+
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({ success: false, message: 'No file uploaded' });
+    }
+
+    // Validate file type
+    if (!file.mimetype.startsWith('image/')) {
+      return res.status(400).json({ success: false, message: 'Only image files are allowed' });
+    }
+
+    // Upload to Supabase storage
+    const photoUrl = await uploadToSupabase(file, 'profiles', 'profile-photos');
+
+    // Get member profile
+    const member = await memberService.getMemberByUserId(userId);
+    if (!member) {
+      return res.status(404).json({ success: false, message: 'Member profile not found' });
+    }
+
+    // Update member profile with new photo URL
+    const updatedMember = await memberService.updateMember(member.member_id, {
+      profile_photo: photoUrl
+    });
+
+    res.json({ 
+      success: true, 
+      data: { 
+        profile_photo: photoUrl,
+        member: updatedMember
+      } 
+    });
+  } catch (error: any) {
+    console.error('Profile photo upload error:', error);
     res.status(500).json({ success: false, message: error.message });
   }
 });

@@ -76,38 +76,26 @@ export default function ForgotPassword() {
     return (
       <div className="min-h-screen flex flex-col lg:flex-row">
         {/* Left Side - Dark Background */}
-        <div className="hidden md:flex md:w-full lg:w-1/2 bg-gradient-to-br from-gray-900 via-gray-800 to-black relative overflow-hidden md:min-h-[300px] lg:min-h-screen">
+        <div className="hidden md:flex md:w-full lg:w-1/2 relative overflow-hidden md:min-h-[300px] lg:min-h-screen" style={{ backgroundColor: '#DCDC00' }}>
           {/* Background Image */}
           <div className="absolute inset-0">
             <img 
-              src="/Images/image.png" 
+              src="/Images/banner.jpg" 
               alt="Background" 
-              className="w-full h-full object-cover opacity-60"
+              className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/50 to-transparent"></div>
+           
           </div>
 
-          {/* Content */}
-          <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 sm:px-10 md:px-12 lg:px-20 lg:translate-x-20 text-center text-white py-8 md:py-12">
-            <p className="text-xs sm:text-sm font-light tracking-[0.2em] sm:tracking-[0.3em] mb-4 sm:mb-8 uppercase">UAE DESIGNERS</p>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-4 sm:mb-6 leading-tight">
-              CREATIVE<br />EXCELLENCE
-            </h1>
-            <p className="text-sm sm:text-base lg:text-lg text-gray-300 max-w-md leading-relaxed px-4">
-              Where Creativity Meets Community
-            </p>
-            <p className="text-xs sm:text-sm text-gray-400 mt-3 sm:mt-4 max-w-lg leading-relaxed px-4">
-              Join the premier association for UAE's creative professionals. Connect, collaborate, and grow with fellow designers, developers, and creative minds.
-            </p>
-          </div>
+          
         </div>
 
         {/* Right Side - Success Message */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center bg-gray-50 px-4 sm:px-6 md:px-8 lg:px-16 py-8 sm:py-12 min-h-screen lg:min-h-0">
+        <div className="w-full lg:w-1/2 flex items-center justify-center px-4 sm:px-6 md:px-8 lg:px-16 py-8 sm:py-12 min-h-screen lg:min-h-0" style={{ backgroundColor: '#DCDC00' }}>
           <div className="w-full max-w-sm sm:max-w-md md:max-w-lg flex flex-col items-center">
             {/* Logo */}
             <div className="logo-container flex flex-col items-center mb-3 sm:mb-4 md:mb-6">
-              <img src="/Images/image logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
+              <img src="/Images/vara-logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
             </div>
 
             {/* Success Card */}
@@ -142,7 +130,7 @@ export default function ForgotPassword() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Left Side - Dark Background */}
-      <div className="hidden md:flex md:w-full lg:w-1/2 bg-gradient-to-br from-gray-900 via-gray-800 to-black relative overflow-hidden md:min-h-[300px] lg:min-h-screen">
+      <div className="hidden md:flex md:w-full lg:w-1/2 relative overflow-hidden md:min-h-[300px] lg:min-h-screen" style={{ backgroundColor: '#DCDC00' }}>
         {/* Background Image */}
         <div className="absolute inset-0">
           <img 
@@ -157,11 +145,11 @@ export default function ForgotPassword() {
       </div>
 
       {/* Right Side - Reset Password Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center bg-gray-50 px-4 sm:px-6 md:px-8 lg:px-16 py-8 sm:py-12 min-h-screen lg:min-h-0">
+      <div className="w-full lg:w-1/2 flex items-center justify-center px-4 sm:px-6 md:px-8 lg:px-16 py-8 sm:py-12 min-h-screen lg:min-h-0" style={{ backgroundColor: '#DCDC00' }}>
         <div className="w-full max-w-sm sm:max-w-md md:max-w-lg flex flex-col items-center">
           {/* Logo */}
           <div className="logo-container flex flex-col items-center mb-3 sm:mb-4 md:mb-6">
-            <img src="/Images/image logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
+            <img src="/Images/vara-logo.png" alt="VARA Logo" className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 mb-2 object-contain" />
           </div>
 
           {/* Reset Password Form Card */}
